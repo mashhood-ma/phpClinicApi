@@ -1,0 +1,423 @@
+{
+  "info": {
+    "name": "PHP Clinic Appointment API",
+    "description": "Complete REST API collection for the Medical Appointment Booking System (Plain PHP + MySQL).\n\n1. Set the `base_url` variable (default: http://127.0.0.1:8000).\n2. Call Login or Register — the Bearer token is saved automatically to `token`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{base_url}}/api/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"بیمار جدید\",\n  \"mobile\": \"09123456789\",\n  \"password\": \"Patient@123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login (Admin / Doctor / Patient)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mobile\": \"09120000001\",\n  \"password\": \"Admin@123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/api/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clinics",
+      "item": [
+        {
+          "name": "List Clinics",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/clinics"
+          }
+        },
+        {
+          "name": "Get Clinic Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/clinics/1"
+          }
+        },
+        {
+          "name": "Create Clinic (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"کلینیک غرب\",\n  \"address\": \"تهران، صادقیه، پلاک ۱۰\",\n  \"phone\": \"02144001122\",\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/clinics"
+          }
+        },
+        {
+          "name": "Update Clinic (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"02144009999\"\n}"
+            },
+            "url": "{{base_url}}/api/clinics/1"
+          }
+        },
+        {
+          "name": "Toggle Clinic Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/clinics/1/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doctors",
+      "item": [
+        {
+          "name": "List Doctors",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors"
+          }
+        },
+        {
+          "name": "Get Doctor Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/1"
+          }
+        },
+        {
+          "name": "Create Doctor (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"دکتر مهدی نوری\",\n  \"mobile\": \"09120000022\",\n  \"password\": \"Doctor@123\",\n  \"clinic_id\": 1,\n  \"specialty\": \"متخصص داخلی\",\n  \"medical_license_number\": \"MD-20001\",\n  \"biography\": \"متخصص داخلی\",\n  \"work_experience\": \"۷ سال سابقه\"\n}"
+            },
+            "url": "{{base_url}}/api/doctors"
+          }
+        },
+        {
+          "name": "Update Doctor (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"specialty\": \"متخصص قلب و عروق\"\n}"
+            },
+            "url": "{{base_url}}/api/doctors/1"
+          }
+        },
+        {
+          "name": "Toggle Doctor Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/doctors/1/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Doctor Self-Service",
+      "item": [
+        {
+          "name": "My Profile (Doctor)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/doctor/profile" }
+        },
+        {
+          "name": "My Working Hours (Doctor)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/doctor/working-hours" }
+        },
+        {
+          "name": "My Appointments (Doctor)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/doctor/appointments" }
+        },
+        {
+          "name": "My Patients (Doctor)",
+          "request": { "method": "GET", "url": "{{base_url}}/api/doctor/patients" }
+        }
+      ]
+    },
+    {
+      "name": "Schedule & Slots",
+      "item": [
+        {
+          "name": "Get Available Slots (Public)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/1/available-slots"
+          }
+        },
+        {
+          "name": "Get Working Hours (Admin / Owner Doctor)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/1/working-hours"
+          }
+        },
+        {
+          "name": "Create Working Hour (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"day_of_week\": 6,\n  \"start_time\": \"09:00\",\n  \"end_time\": \"13:00\",\n  \"slot_duration_minutes\": 30\n}"
+            },
+            "url": "{{base_url}}/api/doctors/1/working-hours"
+          }
+        },
+        {
+          "name": "Update Working Hour (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slot_duration_minutes\": 20\n}"
+            },
+            "url": "{{base_url}}/api/working-hours/1"
+          }
+        },
+        {
+          "name": "Toggle Working Hour Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": true\n}"
+            },
+            "url": "{{base_url}}/api/working-hours/1/status"
+          }
+        },
+        {
+          "name": "Delete Working Hour (Admin)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/working-hours/1"
+          }
+        },
+        {
+          "name": "Generate Slots (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-26\"\n}"
+            },
+            "url": "{{base_url}}/api/doctors/1/slots/generate"
+          }
+        },
+        {
+          "name": "List All Slots (Admin / Owner Doctor)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/doctors/1/slots"
+          }
+        },
+        {
+          "name": "Block Slot (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"مرخصی\"\n}"
+            },
+            "url": "{{base_url}}/api/slots/1/block"
+          }
+        },
+        {
+          "name": "Unblock Slot (Admin)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/api/slots/1/unblock"
+          }
+        },
+        {
+          "name": "Block Day or Time Range (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-26\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"11:00\",\n  \"reason\": \"جلسه\"\n}"
+            },
+            "url": "{{base_url}}/api/doctors/1/days/block"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Appointments",
+      "item": [
+        {
+          "name": "List Appointments (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/appointments"
+          }
+        },
+        {
+          "name": "Get Appointment Details",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/appointments/1"
+          }
+        },
+        {
+          "name": "Book Appointment (Patient / Admin)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slot_id\": 1,\n  \"notes\": \"ویزیت اولیه\"\n}"
+            },
+            "url": "{{base_url}}/api/appointments"
+          }
+        },
+        {
+          "name": "Cancel Appointment (Patient / Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"تغییر برنامه\"\n}"
+            },
+            "url": "{{base_url}}/api/appointments/1/cancel"
+          }
+        },
+        {
+          "name": "Update Appointment Status (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Completed\"\n}"
+            },
+            "url": "{{base_url}}/api/appointments/1/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Dashboard Stats (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/admin/dashboard"
+          }
+        },
+        {
+          "name": "List Patients (Admin)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/admin/patients"
+          }
+        }
+      ]
+    }
+  ]
+}
