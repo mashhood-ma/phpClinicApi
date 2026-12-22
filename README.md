@@ -91,16 +91,16 @@ php database/setup.php --fresh --seed
 ### ۴. اجرای سرور داخلی PHP
 
 ```bash
-php -S localhost:8000 -t public
+php -S 127.0.0.1:8000 -t public
 ```
 
-بررسی سلامت سرور: `GET http://localhost:8000/api/health`
+بررسی سلامت سرور: `GET http://127.0.0.1:8000/api/health`
 
 ### ۵. اجرای تست‌های API
 پس از تنظیم `.env`، اجرای `setup.php --fresh --seed` و روشن بودن سرور:
 
 ```bash
-php tests/api_test.php http://localhost:8000
+php tests/api_test.php http://127.0.0.1:8000
 ```
 
 ## حساب‌های کاربری نمونه (`seed.sql`)
