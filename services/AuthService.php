@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+final class AuthService
+{
+    private UserModel $users;
+    private PatientModel $patients;
+    private DoctorModel $doctors;
+    private TokenModel $tokens;
+
+    public function __construct(private readonly PDO $pdo)
+    {
+        $this->users = new UserModel($pdo);
+        $this->patients = new PatientModel($pdo);
+        $this->doctors = new DoctorModel($pdo);
+        $this->tokens = new TokenModel($pdo);
+    }
+
+    public function registerPatient(array $data): array
+    {
+        $validator = new Validator();
+        $validator->passes($data, [
+            'name' => 'required|string|min:2|max:150',
+            'mobile' => 'required|mobile',
+            'password' => 'required|string|min:6|max:100',
+            'email' => 'nullable|email|max:150',
+        ]);
+
+        $mobile = Validator::normalizeMobile((string) $data['mobile']);
+        $email = isset($data['email']) && trim((string) $data['email']) !== ''
+            ? strtolower(trim((string) $data['email']))
+            : null;
+
+        if ($this->users->mobileExists($mobile)) {
+            throw new ApiException('This mobile number is already registered.', 409, [
+                'mobile' => 'The mobile number has already been taken.',
+            ]);
+        }
+
+        if ($email !== null && $this->users->emailExists($email)) {
+            throw new ApiException('This email address is already registered.', 409, [
+                'email' => 'The email has already been taken.',
+            ]);
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $userId = $this->users->create([
+                'name' => trim((string) $data['name']),
+                'mobile' => $mobile,
+                'email' => $email,
+                'password_hash' => password_hash((string) $data['password'], PASSWORD_DEFAULT),
+                'role' => 'patient',
+                'is_active' => 1,
+            ]);
+
+            $this->patients->create($userId);
+            $tokenPayload = $this->issueToken($userId, 'patient-register');
+
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $user = $this->buildUserProfile($userId);
+
+        return [
+            'user' => $user,
+            'token' => $tokenPayload['token'],
+            'token_type' => 'Bearer',
+            'expires_at' => $tokenPayload['expires_at'],
+        ];
+    }
+
+    public function login(array $data): array
+    {
+        $validator = new Validator();
+        $validator->passes($data, [
+            'password' => 'required|string',
+            'mobile' => 'sometimes|string',
+            'email' => 'sometimes|string',
+            'identifier' => 'sometimes|string',
+        ]);
+
+        $identifier = trim((string) ($data['identifier'] ?? $data['mobile'] ?? $data['email'] ?? ''));
+        if ($identifier === '') {
+            throw new ApiException('Mobile or email is required.', 422, [
+                'mobile' => 'Please provide a mobile number or email address.',
+            ]);
+        }
+
+        if (str_contains($identifier, '@')) {
+            $userRow = $this->users->findByEmailWithPassword(strtolower($identifier));
+        } else {
+            $normalizedMobile = Validator::normalizeMobile($identifier);
+            $userRow = $this->users->findByMobileWithPassword($normalizedMobile);
+        }
+
+        if ($userRow === null || !password_verify((string) $data['password'], (string) $userRow['password_hash'])) {
+            throw new ApiException('Invalid credentials.', 401);
+        }
+
+        if (!(bool) $userRow['is_active']) {
+            throw new ApiException('This account is deactivated.', 403);
+        }
+
+        // If doctor, ensure their doctor profile is also active.
+        if ($userRow['role'] === 'doctor') {
+            $doctor = $this->doctors->findByUserId((int) $userRow['id']);
+            if ($doctor === null || !$doctor['is_active']) {
+                throw new ApiException('This doctor account is deactivated.', 403);
+            }
+        }
+
+        $tokenName = isset($data['device_name']) && is_string($data['device_name'])
+            ? mb_substr(trim($data['device_name']), 0, 100)
+            : 'api-login';
+
+        $tokenPayload = $this->issueToken((int) $userRow['id'], $tokenName);
+        $user = $this->buildUserProfile((int) $userRow['id']);
+
+        return [
+            'user' => $user,
+            'token' => $tokenPayload['token'],
+            'token_type' => 'Bearer',
+            'expires_at' => $tokenPayload['expires_at'],
+        ];
+    }
+
+    public function logout(int $tokenId): void
+    {
+        $this->tokens->revokeById($tokenId);
+    }
+
+    /**
+     * @return array{user: array<string, mixed>, token_id: int}|null
+     */
+    public function authenticateToken(string $plainToken): ?array
+    {
+        $tokenHash = hash('sha256', $plainToken);
+        $row = $this->tokens->findValidByHash($tokenHash);
+        if ($row === null || !(bool) $row['is_active']) {
+            return null;
+        }
+
+        $userId = (int) $row['user_id'];
+        $tokenId = (int) $row['token_id'];
+
+        $user = $this->buildUserProfile($userId);
+        if ($user === null) {
+            return null;
+        }
+
+        // Deactivated doctors cannot use existing tokens.
+        if ($user['role'] === 'doctor' && isset($user['doctor']) && !$user['doctor']['is_active']) {
+            return null;
+        }
+
+        $this->tokens->touchLastUsed($tokenId);
+
+        return [
+            'user' => $user,
+            'token_id' => $tokenId,
+        ];
+    }
+
+    public function buildUserProfile(int $userId): ?array
+    {
+        $user = $this->users->findById($userId);
+        if ($user === null) {
+            return null;
+        }
+
+        $profile = [
+            'id' => (int) $user['id'],
+            'name' => $user['name'],
+            'mobile' => $user['mobile'],
+            'email' => $user['email'],
+            'role' => $user['role'],
+            'is_active' => (bool) $user['is_active'],
+            'created_at' => $user['created_at'],
+        ];
+
+        if ($user['role'] === 'doctor') {
+            $profile['doctor'] = $this->doctors->findByUserId((int) $user['id']);
+        } elseif ($user['role'] === 'patient') {
+            $profile['patient'] = $this->patients->findByUserId((int) $user['id']);
+        }
+
+        return $profile;
+    }
+
+    /**
+     * @return array{token: string, expires_at: string|null}
+     */
+    private function issueToken(int $userId, string $tokenName): array
+    {
+        $plainToken = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $plainToken);
+
+        $ttlMinutes = (int) env('TOKEN_TTL_MINUTES', 10080);
+        $expiresAt = $ttlMinutes > 0
+            ? (new DateTimeImmutable('now'))->modify("+{$ttlMinutes} minutes")->format('Y-m-d H:i:s')
+            : null;
+
+        $this->tokens->create($userId, $tokenHash, $tokenName, $expiresAt);
+
+        return [
+            'token' => $plainToken,
+            'expires_at' => $expiresAt,
+        ];
+    }
+}

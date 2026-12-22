@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+final class ScheduleController
+{
+    private ScheduleService $scheduleService;
+    private WorkingHourModel $workingHours;
+    private SlotModel $slots;
+    private DoctorModel $doctors;
+
+    public function __construct(PDO $pdo)
+    {
+        $this->scheduleService = new ScheduleService($pdo);
+        $this->workingHours = new WorkingHourModel($pdo);
+        $this->slots = new SlotModel($pdo);
+        $this->doctors = new DoctorModel($pdo);
+    }
+
+    public function listWorkingHours(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $this->ensureAdminOrOwningDoctor($request, $doctorId);
+
+        if ($this->doctors->findById($doctorId) === null) {
+            throw new ApiException('Doctor not found.', 404);
+        }
+
+        Response::success($this->workingHours->listByDoctor($doctorId), 'Working hours retrieved.');
+    }
+
+    public function storeWorkingHour(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $wh = $this->scheduleService->createWorkingHour($doctorId, $request->all());
+        Response::success($wh, 'Working hour created successfully.', 201);
+    }
+
+    public function updateWorkingHour(Request $request, array $params): void
+    {
+        $id = $this->parseId($params['id'] ?? '', 'working hour');
+        $wh = $this->scheduleService->updateWorkingHour($id, $request->all());
+        Response::success($wh, 'Working hour updated successfully.');
+    }
+
+    public function toggleWorkingHourStatus(Request $request, array $params): void
+    {
+        $id = $this->parseId($params['id'] ?? '', 'working hour');
+        $data = $request->all();
+        $validator = new Validator();
+        $validator->passes($data, [
+            'is_active' => 'required|boolean',
+        ]);
+
+        $wh = $this->scheduleService->updateWorkingHour($id, [
+            'is_active' => filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN),
+        ]);
+        Response::success($wh, 'Working hour status updated.');
+    }
+
+    public function deleteWorkingHour(Request $request, array $params): void
+    {
+        $id = $this->parseId($params['id'] ?? '', 'working hour');
+        if ($this->workingHours->findById($id) === null) {
+            throw new ApiException('Working hour not found.', 404);
+        }
+        $this->workingHours->delete($id);
+        Response::success(null, 'Working hour deleted successfully.');
+    }
+
+    public function generateSlots(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $result = $this->scheduleService->generateSlots($doctorId, $request->all());
+        Response::success($result, 'Appointment slots generated successfully.', 201);
+    }
+
+    public function listAllSlots(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $this->ensureAdminOrOwningDoctor($request, $doctorId);
+
+        if ($this->doctors->findById($doctorId) === null) {
+            throw new ApiException('Doctor not found.', 404);
+        }
+
+        $filters = $this->extractDateFilters($request);
+        if ($request->query('status') !== null && $request->query('status') !== '') {
+            $filters['status'] = (string) $request->query('status');
+        }
+
+        Response::success($this->slots->listAllForDoctor($doctorId, $filters), 'Doctor slots retrieved.');
+    }
+
+    public function availableSlots(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $doctor = $this->doctors->findById($doctorId, true);
+        if ($doctor === null) {
+            throw new ApiException('Doctor not found or inactive.', 404);
+        }
+
+        $filters = $this->extractDateFilters($request);
+        $slots = $this->slots->listAvailableForDoctor($doctorId, $filters);
+
+        Response::success([
+            'doctor' => [
+                'id' => $doctor['id'],
+                'name' => $doctor['name'],
+                'specialty' => $doctor['specialty'],
+            ],
+            'clinic' => $doctor['clinic'],
+            'slots' => $slots,
+        ], 'Available slots retrieved.');
+    }
+
+    public function blockSlot(Request $request, array $params): void
+    {
+        $slotId = $this->parseId($params['id'] ?? '', 'slot');
+        $reason = $request->input('reason');
+        $slot = $this->scheduleService->blockSlot($slotId, is_string($reason) ? trim($reason) : null);
+        Response::success($slot, 'Slot blocked successfully.');
+    }
+
+    public function unblockSlot(Request $request, array $params): void
+    {
+        $slotId = $this->parseId($params['id'] ?? '', 'slot');
+        $slot = $this->scheduleService->unblockSlot($slotId);
+        Response::success($slot, 'Slot unblocked successfully.');
+    }
+
+    public function blockDayOrRange(Request $request, array $params): void
+    {
+        $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $result = $this->scheduleService->blockDayOrRange($doctorId, $request->all());
+        Response::success($result, 'Slots blocked successfully.');
+    }
+
+    private function ensureAdminOrOwningDoctor(Request $request, int $doctorId): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            throw new ApiException('Authentication required.', 401);
+        }
+        if ($user['role'] === 'admin') {
+            return;
+        }
+        if ($user['role'] === 'doctor' && (int) ($user['doctor']['id'] ?? 0) === $doctorId) {
+            return;
+        }
+        throw new ApiException('You do not have permission to access this doctor\'s schedule.', 403);
+    }
+
+    private function extractDateFilters(Request $request): array
+    {
+        $filters = [];
+        foreach (['date', 'from', 'to'] as $key) {
+            $value = $request->query($key);
+            if ($value !== null && trim((string) $value) !== '') {
+                $date = trim((string) $value);
+                if (!Validator::isValidDate($date)) {
+                    throw new ApiException("Invalid {$key} format. Expected YYYY-MM-DD.", 422);
+                }
+                $filters[$key] = $date;
+            }
+        }
+        return $filters;
+    }
+
+    private function parseId(string $raw, string $label): int
+    {
+        if (!ctype_digit($raw) || (int) $raw <= 0) {
+            throw new ApiException("Invalid {$label} ID.", 400);
+        }
+        return (int) $raw;
+    }
+}
