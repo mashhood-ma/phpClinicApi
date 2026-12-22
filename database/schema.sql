@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS `appointments` (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT `fk_appointments_slot`
         FOREIGN KEY (`slot_id`) REFERENCES `appointment_slots` (`id`)
-        ON DELETE RESTRICT ON UPDATE CASCADE,
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_appointments_cancelled_by`
         FOREIGN KEY (`cancelled_by_user_id`) REFERENCES `users` (`id`)
         ON DELETE SET NULL ON UPDATE CASCADE

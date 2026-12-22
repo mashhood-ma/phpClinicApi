@@ -29,13 +29,16 @@ final class Validator
                 continue;
             }
 
+            $isStringField = in_array('string', $fieldRules, true);
+            $isIntegerField = in_array('integer', $fieldRules, true);
+
             foreach ($fieldRules as $rule) {
                 if ($rule === 'nullable' || $rule === 'sometimes') {
                     continue;
                 }
 
                 [$name, $param] = array_pad(explode(':', $rule, 2), 2, null);
-                $this->applyRule($field, $value, $name, $param);
+                $this->applyRule($field, $value, $name, $param, $isStringField, $isIntegerField);
 
                 if (isset($this->errors[$field])) {
                     break;
@@ -61,7 +64,14 @@ final class Validator
         }
     }
 
-    private function applyRule(string $field, mixed $value, string $rule, ?string $param): void
+    private function applyRule(
+        string $field,
+        mixed $value,
+        string $rule,
+        ?string $param,
+        bool $isStringField = false,
+        bool $isIntegerField = false
+    ): void
     {
         switch ($rule) {
             case 'required':
@@ -102,19 +112,23 @@ final class Validator
 
             case 'min':
                 $min = (int) $param;
-                if (is_string($value) && mb_strlen(trim($value)) < $min) {
+                if ($isIntegerField || (!$isStringField && !is_string($value))) {
+                    if (is_numeric($value) && (float) $value < $min) {
+                        $this->errors[$field] = "The {$field} field must be at least {$min}.";
+                    }
+                } elseif (is_string($value) && mb_strlen(trim($value)) < $min) {
                     $this->errors[$field] = "The {$field} field must be at least {$min} characters.";
-                } elseif (is_numeric($value) && (float) $value < $min) {
-                    $this->errors[$field] = "The {$field} field must be at least {$min}.";
                 }
                 break;
 
             case 'max':
                 $max = (int) $param;
-                if (is_string($value) && mb_strlen(trim($value)) > $max) {
+                if ($isIntegerField || (!$isStringField && !is_string($value))) {
+                    if (is_numeric($value) && (float) $value > $max) {
+                        $this->errors[$field] = "The {$field} field may not exceed {$max}.";
+                    }
+                } elseif (is_string($value) && mb_strlen(trim($value)) > $max) {
                     $this->errors[$field] = "The {$field} field may not exceed {$max} characters.";
-                } elseif (is_numeric($value) && (float) $value > $max) {
-                    $this->errors[$field] = "The {$field} field may not exceed {$max}.";
                 }
                 break;
 

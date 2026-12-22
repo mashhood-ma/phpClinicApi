@@ -39,7 +39,6 @@ function apiRequest(string $method, string $url, ?array $body = null, ?string $t
     $raw = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $error = curl_error($ch);
-    curl_close($ch);
 
     if ($raw === false) {
         throw new RuntimeException("cURL error for {$method} {$url}: {$error}");
