@@ -19,7 +19,7 @@ final class ScheduleService
     {
         $doctor = $this->doctors->findById($doctorId);
         if ($doctor === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         $validator = new Validator();
@@ -33,8 +33,8 @@ final class ScheduleService
 
         // Enforce single clinic per doctor rule.
         if (isset($data['clinic_id']) && (int) $data['clinic_id'] !== $doctor['clinic_id']) {
-            throw new ApiException('Working hours must belong to the doctor\'s assigned clinic.', 422, [
-                'clinic_id' => 'This doctor is only assigned to clinic ID ' . $doctor['clinic_id'] . '.',
+            throw new ApiException('ساعت کاری باید مربوط به کلینیک ثبت‌شده برای همین پزشک باشد.', 422, [
+                'clinic_id' => 'این پزشک فقط در کلینیک با شناسه ' . $doctor['clinic_id'] . ' فعالیت می‌کند.',
             ]);
         }
 
@@ -44,14 +44,14 @@ final class ScheduleService
         $duration = (int) $data['slot_duration_minutes'];
 
         if ($endTime <= $startTime) {
-            throw new ApiException('end_time must be after start_time.', 422, [
-                'end_time' => 'End time must be later than start time.',
+            throw new ApiException('ساعت پایان باید بعد از ساعت شروع باشد.', 422, [
+                'end_time' => 'ساعت پایان باید دیرتر از ساعت شروع باشد.',
             ]);
         }
 
         $isActive = array_key_exists('is_active', $data) ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : true;
         if ($isActive && $this->workingHours->hasOverlap($doctorId, $dayOfWeek, $startTime, $endTime)) {
-            throw new ApiException('Working hour overlaps with an existing active schedule for this day.', 409);
+            throw new ApiException('این بازه زمانی با برنامه کاری فعال دیگری در همین روز هم‌پوشانی دارد.', 409);
         }
 
         $id = $this->workingHours->create([
@@ -71,7 +71,7 @@ final class ScheduleService
     {
         $existing = $this->workingHours->findById($id);
         if ($existing === null) {
-            throw new ApiException('Working hour not found.', 404);
+            throw new ApiException('ساعت کاری موردنظر یافت نشد.', 404);
         }
 
         $validator = new Validator();
@@ -92,11 +92,11 @@ final class ScheduleService
             : $existing['is_active'];
 
         if ($endTime <= $startTime) {
-            throw new ApiException('end_time must be after start_time.', 422);
+            throw new ApiException('ساعت پایان باید بعد از ساعت شروع باشد.', 422);
         }
 
         if ($isActive && $this->workingHours->hasOverlap($existing['doctor_id'], $dayOfWeek, $startTime, $endTime, $id)) {
-            throw new ApiException('Updated working hour overlaps with another active schedule.', 409);
+            throw new ApiException('بازه زمانی ویرایش‌شده با برنامه کاری فعال دیگری هم‌پوشانی دارد.', 409);
         }
 
         $this->workingHours->update($id, [
@@ -120,10 +120,10 @@ final class ScheduleService
     {
         $doctor = $this->doctors->findById($doctorId);
         if ($doctor === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
         if (!$doctor['is_active'] || !$doctor['clinic']['is_active']) {
-            throw new ApiException('Cannot generate slots for an inactive doctor or clinic.', 422);
+            throw new ApiException('امکان تعریف زمان نوبت برای پزشک یا کلینیک غیرفعال وجود ندارد.', 422);
         }
 
         $validator = new Validator();
@@ -145,7 +145,7 @@ final class ScheduleService
             $dateStr = (string) $data['date'];
             $dateObj = new DateTimeImmutable($dateStr);
             if ($dateObj < $today) {
-                throw new ApiException('Cannot generate slots for a past date.', 422);
+                throw new ApiException('امکان تعریف زمان نوبت برای تاریخ‌های گذشته وجود ندارد.', 422);
             }
 
             $startTime = Validator::normalizeTime((string) $data['start_time']);
@@ -153,7 +153,7 @@ final class ScheduleService
             $duration = (int) ($data['slot_duration_minutes'] ?? 30);
 
             if ($endTime <= $startTime) {
-                throw new ApiException('end_time must be after start_time.', 422);
+                throw new ApiException('ساعت پایان باید بعد از ساعت شروع باشد.', 422);
             }
 
             // Ensure explicit window falls inside at least one active working hour for that day.
@@ -169,7 +169,7 @@ final class ScheduleService
 
             if ($matchedWorkingHourId === null) {
                 throw new ApiException(
-                    'Requested time window is outside the doctor\'s active working hours for this day.',
+                    'بازه زمانی درخواستی خارج از ساعات کاری فعال پزشک در این روز است.',
                     422
                 );
             }
@@ -198,20 +198,20 @@ final class ScheduleService
         $endDateStr = (string) ($data['date'] ?? $data['end_date'] ?? $startDateStr);
 
         if ($startDateStr === '') {
-            throw new ApiException('Provide either date or start_date and end_date.', 422);
+            throw new ApiException('لطفاً تاریخ (date) یا بازه تاریخ (start_date و end_date) را وارد کنید.', 422);
         }
 
         $startDate = new DateTimeImmutable($startDateStr);
         $endDate = new DateTimeImmutable($endDateStr);
 
         if ($endDate < $startDate) {
-            throw new ApiException('end_date must be on or after start_date.', 422);
+            throw new ApiException('تاریخ پایان باید مساوی یا بعد از تاریخ شروع باشد.', 422);
         }
         if ($startDate < $today) {
-            throw new ApiException('Cannot generate slots for past dates.', 422);
+            throw new ApiException('امکان تعریف زمان نوبت برای تاریخ‌های گذشته وجود ندارد.', 422);
         }
         if ($startDate->diff($endDate)->days > 62) {
-            throw new ApiException('Date range cannot exceed 62 days per request.', 422);
+            throw new ApiException('بازه زمانی در هر درخواست نمی‌تواند بیشتر از ۶۲ روز باشد.', 422);
         }
 
         $cursor = $startDate;
@@ -249,11 +249,11 @@ final class ScheduleService
     {
         $slot = $this->slots->findById($slotId);
         if ($slot === null) {
-            throw new ApiException('Slot not found.', 404);
+            throw new ApiException('زمان نوبت موردنظر یافت نشد.', 404);
         }
 
         if ($slot['status'] === 'booked') {
-            throw new ApiException('Cannot block a slot that is already booked.', 409);
+            throw new ApiException('امکان مسدود کردن نوبت رزروشده وجود ندارد.', 409);
         }
 
         $this->slots->updateStatus($slotId, 'blocked', $reason);
@@ -264,11 +264,11 @@ final class ScheduleService
     {
         $slot = $this->slots->findById($slotId);
         if ($slot === null) {
-            throw new ApiException('Slot not found.', 404);
+            throw new ApiException('زمان نوبت موردنظر یافت نشد.', 404);
         }
 
         if ($slot['status'] === 'booked') {
-            throw new ApiException('Slot is currently booked and cannot be unblocked.', 409);
+            throw new ApiException('این زمان در حال حاضر رزرو شده و قابل آزادسازی نیست.', 409);
         }
 
         $this->slots->updateStatus($slotId, 'available', null);
@@ -279,7 +279,7 @@ final class ScheduleService
     {
         $doctor = $this->doctors->findById($doctorId);
         if ($doctor === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         $validator = new Validator();
@@ -299,10 +299,10 @@ final class ScheduleService
             : null;
 
         if (($startTime !== null && $endTime === null) || ($startTime === null && $endTime !== null)) {
-            throw new ApiException('Both start_time and end_time are required when blocking a time range.', 422);
+            throw new ApiException('برای مسدود کردن بازه زمانی، وارد کردن هر دو مقدار ساعت شروع و ساعت پایان الزامی است.', 422);
         }
         if ($startTime !== null && $endTime !== null && $endTime <= $startTime) {
-            throw new ApiException('end_time must be after start_time.', 422);
+            throw new ApiException('ساعت پایان باید بعد از ساعت شروع باشد.', 422);
         }
 
         $reason = isset($data['reason']) ? trim((string) $data['reason']) : null;

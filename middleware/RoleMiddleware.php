@@ -9,11 +9,11 @@ final class RoleMiddleware
         return static function (Request $request) use ($roles): void {
             $user = $request->user();
             if ($user === null) {
-                throw new ApiException('Authentication required.', 401);
+                throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
             }
 
             if (!in_array((string) ($user['role'] ?? ''), $roles, true)) {
-                throw new ApiException('You do not have permission to perform this action.', 403);
+                throw new ApiException('شما مجوز دسترسی به این بخش را ندارید.', 403);
             }
         };
     }

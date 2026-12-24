@@ -51,7 +51,7 @@ final class DoctorController
 
         $doctor = $this->doctors->findById($id, !($isAdmin || $isOwnerDoctor));
         if ($doctor === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         if (!$isAdmin && !$isOwnerDoctor) {
@@ -88,24 +88,24 @@ final class DoctorController
 
         $clinic = $this->clinics->findById($clinicId);
         if ($clinic === null) {
-            throw new ApiException('Clinic not found.', 404);
+            throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
         }
 
         if ($this->users->mobileExists($mobile)) {
-            throw new ApiException('This mobile number is already registered.', 409, [
-                'mobile' => 'The mobile number has already been taken.',
+            throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
         if ($email !== null && $this->users->emailExists($email)) {
-            throw new ApiException('This email address is already registered.', 409, [
-                'email' => 'The email has already been taken.',
+            throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
         if ($this->doctors->licenseExists($license)) {
-            throw new ApiException('A doctor with this medical license number already exists.', 409, [
-                'medical_license_number' => 'The medical license number must be unique.',
+            throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
+                'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
             ]);
         }
 
@@ -149,7 +149,7 @@ final class DoctorController
         $id = $this->parseId($params['id'] ?? '');
         $existing = $this->doctors->findById($id);
         if ($existing === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         $data = $request->all();
@@ -177,8 +177,8 @@ final class DoctorController
         if (array_key_exists('mobile', $data)) {
             $mobile = Validator::normalizeMobile((string) $data['mobile']);
             if ($this->users->mobileExists($mobile, $existing['user_id'])) {
-                throw new ApiException('This mobile number is already registered.', 409, [
-                    'mobile' => 'The mobile number has already been taken.',
+                throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
                 ]);
             }
             $userFields['mobile'] = $mobile;
@@ -188,8 +188,8 @@ final class DoctorController
                 ? strtolower(trim((string) $data['email']))
                 : null;
             if ($email !== null && $this->users->emailExists($email, $existing['user_id'])) {
-                throw new ApiException('This email address is already registered.', 409, [
-                    'email' => 'The email has already been taken.',
+                throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
                 ]);
             }
             $userFields['email'] = $email;
@@ -205,7 +205,7 @@ final class DoctorController
         if (array_key_exists('clinic_id', $data)) {
             $clinicId = (int) $data['clinic_id'];
             if ($this->clinics->findById($clinicId) === null) {
-                throw new ApiException('Clinic not found.', 404);
+                throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
             }
             $doctorFields['clinic_id'] = $clinicId;
         }
@@ -215,8 +215,8 @@ final class DoctorController
         if (array_key_exists('medical_license_number', $data)) {
             $license = trim((string) $data['medical_license_number']);
             if ($this->doctors->licenseExists($license, $id)) {
-                throw new ApiException('A doctor with this medical license number already exists.', 409, [
-                    'medical_license_number' => 'The medical license number must be unique.',
+                throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
+                    'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
                 ]);
             }
             $doctorFields['medical_license_number'] = $license;
@@ -257,7 +257,7 @@ final class DoctorController
         $id = $this->parseId($params['id'] ?? '');
         $existing = $this->doctors->findById($id);
         if ($existing === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         $data = $request->all();
@@ -292,7 +292,7 @@ final class DoctorController
         $doctorId = (int) ($user['doctor']['id'] ?? 0);
         $doctor = $this->doctors->findById($doctorId);
         if ($doctor === null) {
-            throw new ApiException('Doctor profile not found.', 404);
+            throw new ApiException('پروفایل پزشک یافت نشد.', 404);
         }
 
         $doctor['working_hours'] = $this->workingHours->listByDoctor($doctorId);
@@ -338,7 +338,7 @@ final class DoctorController
     private function parseId(string $raw): int
     {
         if (!ctype_digit($raw) || (int) $raw <= 0) {
-            throw new ApiException('Invalid doctor ID.', 400);
+            throw new ApiException('شناسه پزشک معتبر نیست.', 400);
         }
         return (int) $raw;
     }

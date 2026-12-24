@@ -142,11 +142,11 @@ final class Request
         try {
             $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            throw new ApiException('Invalid JSON payload.', 400);
+            throw new ApiException('فرمت JSON ارسال‌شده معتبر نیست.', 400);
         }
 
         if (!is_array($decoded)) {
-            throw new ApiException('JSON payload must be an object.', 400);
+            throw new ApiException('بدنه درخواست JSON باید یک آبجکت معتبر باشد.', 400);
         }
 
         return $decoded;

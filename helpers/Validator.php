@@ -7,6 +7,39 @@ final class Validator
     /** @var array<string, string> */
     private array $errors = [];
 
+    /** @var array<string, string> */
+    private const FIELD_LABELS = [
+        'name' => 'نام و نام خانوادگی',
+        'mobile' => 'شماره موبایل',
+        'email' => 'ایمیل',
+        'password' => 'رمز عبور',
+        'identifier' => 'شماره موبایل یا ایمیل',
+        'address' => 'آدرس',
+        'phone' => 'شماره تماس',
+        'is_active' => 'وضعیت فعال بودن',
+        'clinic_id' => 'کلینیک',
+        'doctor_id' => 'پزشک',
+        'patient_id' => 'بیمار',
+        'slot_id' => 'زمان نوبت',
+        'specialty' => 'تخصص',
+        'medical_license_number' => 'کد نظام پزشکی',
+        'profile_image' => 'تصویر پروفایل',
+        'biography' => 'بیوگرافی',
+        'work_experience' => 'سوابق کاری',
+        'day_of_week' => 'روز هفته',
+        'start_time' => 'ساعت شروع',
+        'end_time' => 'ساعت پایان',
+        'slot_duration_minutes' => 'مدت هر نوبت (دقیقه)',
+        'date' => 'تاریخ',
+        'start_date' => 'تاریخ شروع',
+        'end_date' => 'تاریخ پایان',
+        'reason' => 'دلیل',
+        'notes' => 'توضیحات',
+        'status' => 'وضعیت',
+        'from' => 'تاریخ شروع',
+        'to' => 'تاریخ پایان',
+    ];
+
     /**
      * @param array<string, mixed> $data
      * @param array<string, string> $rules
@@ -60,8 +93,17 @@ final class Validator
     public function passes(array $data, array $rules): void
     {
         if (!$this->validate($data, $rules)) {
-            throw new ApiException('Validation failed.', 422, $this->errors);
+            $firstError = reset($this->errors);
+            $message = is_string($firstError) && $firstError !== ''
+                ? $firstError
+                : 'اطلاعات ارسال‌شده معتبر نیست.';
+            throw new ApiException($message, 422, $this->errors);
         }
+    }
+
+    private function label(string $field): string
+    {
+        return self::FIELD_LABELS[$field] ?? $field;
     }
 
     private function applyRule(
@@ -73,40 +115,42 @@ final class Validator
         bool $isIntegerField = false
     ): void
     {
+        $label = $this->label($field);
+
         switch ($rule) {
             case 'required':
                 if ($value === null || (is_string($value) && trim($value) === '') || (is_array($value) && $value === [])) {
-                    $this->errors[$field] = "The {$field} field is required.";
+                    $this->errors[$field] = "فیلد {$label} الزامی است.";
                 }
                 break;
 
             case 'string':
                 if (!is_string($value)) {
-                    $this->errors[$field] = "The {$field} field must be a string.";
+                    $this->errors[$field] = "فیلد {$label} باید از نوع متن باشد.";
                 }
                 break;
 
             case 'integer':
                 if (!is_int($value) && !(is_string($value) && preg_match('/^-?\d+$/', $value) === 1)) {
-                    $this->errors[$field] = "The {$field} field must be an integer.";
+                    $this->errors[$field] = "فیلد {$label} باید عدد صحیح باشد.";
                 }
                 break;
 
             case 'boolean':
                 if (!is_bool($value) && !in_array($value, [0, 1, '0', '1', 'true', 'false'], true)) {
-                    $this->errors[$field] = "The {$field} field must be a boolean.";
+                    $this->errors[$field] = "فیلد {$label} باید مقدار منطقی (true یا false) باشد.";
                 }
                 break;
 
             case 'email':
                 if (!is_string($value) || filter_var(trim($value), FILTER_VALIDATE_EMAIL) === false) {
-                    $this->errors[$field] = "The {$field} field must be a valid email address.";
+                    $this->errors[$field] = "فیلد {$label} باید یک ایمیل معتبر باشد.";
                 }
                 break;
 
             case 'mobile':
                 if (!is_string($value) || preg_match('/^(\+98|0098|0)?9\d{9}$/', trim($value)) !== 1) {
-                    $this->errors[$field] = "The {$field} field must be a valid Iranian mobile number.";
+                    $this->errors[$field] = "فیلد {$label} باید یک شماره موبایل معتبر ایرانی باشد (مثلاً 09123456789).";
                 }
                 break;
 
@@ -114,10 +158,10 @@ final class Validator
                 $min = (int) $param;
                 if ($isIntegerField || (!$isStringField && !is_string($value))) {
                     if (is_numeric($value) && (float) $value < $min) {
-                        $this->errors[$field] = "The {$field} field must be at least {$min}.";
+                        $this->errors[$field] = "مقدار فیلد {$label} نباید کمتر از {$min} باشد.";
                     }
                 } elseif (is_string($value) && mb_strlen(trim($value)) < $min) {
-                    $this->errors[$field] = "The {$field} field must be at least {$min} characters.";
+                    $this->errors[$field] = "فیلد {$label} باید حداقل {$min} کاراکتر باشد.";
                 }
                 break;
 
@@ -125,35 +169,35 @@ final class Validator
                 $max = (int) $param;
                 if ($isIntegerField || (!$isStringField && !is_string($value))) {
                     if (is_numeric($value) && (float) $value > $max) {
-                        $this->errors[$field] = "The {$field} field may not exceed {$max}.";
+                        $this->errors[$field] = "مقدار فیلد {$label} نباید بیشتر از {$max} باشد.";
                     }
                 } elseif (is_string($value) && mb_strlen(trim($value)) > $max) {
-                    $this->errors[$field] = "The {$field} field may not exceed {$max} characters.";
+                    $this->errors[$field] = "فیلد {$label} نباید بیشتر از {$max} کاراکتر باشد.";
                 }
                 break;
 
             case 'in':
                 $allowed = array_map('trim', explode(',', (string) $param));
                 if (!in_array((string) $value, $allowed, true)) {
-                    $this->errors[$field] = "The {$field} field must be one of: " . implode(', ', $allowed) . '.';
+                    $this->errors[$field] = "مقدار فیلد {$label} باید یکی از موارد مجاز باشد: " . implode('، ', $allowed) . '.';
                 }
                 break;
 
             case 'date':
                 if (!is_string($value) || !self::isValidDate($value)) {
-                    $this->errors[$field] = "The {$field} field must be a valid date (YYYY-MM-DD).";
+                    $this->errors[$field] = "فیلد {$label} باید تاریخ معتبر با فرمت YYYY-MM-DD باشد.";
                 }
                 break;
 
             case 'time':
                 if (!is_string($value) || !self::isValidTime($value)) {
-                    $this->errors[$field] = "The {$field} field must be a valid time (HH:MM or HH:MM:SS).";
+                    $this->errors[$field] = "فیلد {$label} باید ساعت معتبر با فرمت HH:MM یا HH:MM:SS باشد.";
                 }
                 break;
 
             case 'url':
                 if (!is_string($value) || filter_var(trim($value), FILTER_VALIDATE_URL) === false) {
-                    $this->errors[$field] = "The {$field} field must be a valid URL.";
+                    $this->errors[$field] = "فیلد {$label} باید یک آدرس اینترنتی (URL) معتبر باشد.";
                 }
                 break;
         }

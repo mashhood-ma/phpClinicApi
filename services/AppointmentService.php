@@ -35,21 +35,21 @@ final class AppointmentService
         if ($authUser['role'] === 'patient') {
             $patientId = (int) ($authUser['patient']['id'] ?? 0);
             if ($patientId <= 0) {
-                throw new ApiException('Patient profile not found.', 404);
+                throw new ApiException('پروفایل بیمار یافت نشد.', 404);
             }
         } elseif ($authUser['role'] === 'admin') {
             if (empty($data['patient_id'])) {
-                throw new ApiException('patient_id is required when admin books an appointment.', 422, [
-                    'patient_id' => 'The patient_id field is required.',
+                throw new ApiException('برای ثبت نوبت توسط ادمین، انتخاب بیمار (patient_id) الزامی است.', 422, [
+                    'patient_id' => 'فیلد بیمار الزامی است.',
                 ]);
             }
             $patient = $this->patients->findById((int) $data['patient_id']);
             if ($patient === null) {
-                throw new ApiException('Patient not found.', 404);
+                throw new ApiException('بیمار موردنظر یافت نشد.', 404);
             }
             $patientId = $patient['id'];
         } else {
-            throw new ApiException('Only patients or admins can book appointments.', 403);
+            throw new ApiException('فقط بیماران یا ادمین می‌توانند نوبت رزرو کنند.', 403);
         }
 
         $this->pdo->beginTransaction();
@@ -57,29 +57,29 @@ final class AppointmentService
             // Lock the slot row to prevent concurrent double-booking.
             $slot = $this->slots->findByIdForUpdate($slotId);
             if ($slot === null) {
-                throw new ApiException('Appointment slot not found.', 404);
+                throw new ApiException('زمان نوبت موردنظر یافت نشد.', 404);
             }
 
             if ($slot['status'] !== 'available') {
                 $message = $slot['status'] === 'booked'
-                    ? 'This time slot has already been booked.'
-                    : 'This time slot is blocked or unavailable.';
+                    ? 'این زمان قبلاً توسط بیمار دیگری رزرو شده است.'
+                    : 'این زمان مسدود یا غیرقابل رزرو است.';
                 throw new ApiException($message, 409);
             }
 
             $slotDateTime = new DateTimeImmutable($slot['slot_date'] . ' ' . $slot['start_time']);
             if ($slotDateTime <= new DateTimeImmutable('now')) {
-                throw new ApiException('Cannot book a past time slot.', 422);
+                throw new ApiException('امکان رزرو زمان‌های گذشته وجود ندارد.', 422);
             }
 
             $doctor = $this->doctors->findById($slot['doctor_id'], true);
             if ($doctor === null) {
-                throw new ApiException('This doctor or clinic is currently inactive.', 422);
+                throw new ApiException('این پزشک یا کلینیک در حال حاضر غیرفعال است.', 422);
             }
 
             // Ensure slot clinic matches doctor's assigned clinic.
             if ($slot['clinic_id'] !== $doctor['clinic_id']) {
-                throw new ApiException('Slot does not belong to the doctor\'s active clinic.', 422);
+                throw new ApiException('این زمان نوبت مربوط به کلینیک فعال پزشک نیست.', 422);
             }
 
             $appointmentId = $this->appointments->create([
@@ -103,7 +103,7 @@ final class AppointmentService
             }
             // Unique constraint fallback on active_slot_id
             if ($e->getCode() === '23000') {
-                throw new ApiException('This time slot has already been booked.', 409);
+                throw new ApiException('این زمان قبلاً توسط بیمار دیگری رزرو شده است.', 409);
             }
             throw $e;
         } catch (Throwable $e) {
@@ -125,24 +125,24 @@ final class AppointmentService
         try {
             $appointment = $this->appointments->findByIdForUpdate($appointmentId);
             if ($appointment === null) {
-                throw new ApiException('Appointment not found.', 404);
+                throw new ApiException('نوبت موردنظر یافت نشد.', 404);
             }
 
             if ($authUser['role'] === 'patient') {
                 $patientId = (int) ($authUser['patient']['id'] ?? 0);
                 if ((int) $appointment['patient_id'] !== $patientId) {
-                    throw new ApiException('You can only cancel your own appointments.', 403);
+                    throw new ApiException('شما فقط مجاز به لغو نوبت‌های خودتان هستید.', 403);
                 }
             } elseif ($authUser['role'] !== 'admin') {
-                throw new ApiException('You do not have permission to cancel this appointment.', 403);
+                throw new ApiException('شما مجوز لغو این نوبت را ندارید.', 403);
             }
 
             if ($appointment['status'] === 'Cancelled') {
-                throw new ApiException('Appointment is already cancelled.', 409);
+                throw new ApiException('این نوبت قبلاً لغو شده است.', 409);
             }
 
             if ($appointment['status'] === 'Completed') {
-                throw new ApiException('Completed appointments cannot be cancelled.', 422);
+                throw new ApiException('امکان لغو نوبت‌های تکمیل‌شده وجود ندارد.', 422);
             }
 
             $this->appointments->cancel($appointmentId, (int) $authUser['id'], $reason);
@@ -171,8 +171,8 @@ final class AppointmentService
     {
         $allowed = ['Pending', 'Confirmed', 'Cancelled', 'Completed'];
         if (!in_array($newStatus, $allowed, true)) {
-            throw new ApiException('Invalid status value.', 422, [
-                'status' => 'Status must be one of: ' . implode(', ', $allowed) . '.',
+            throw new ApiException('مقدار وضعیت نوبت معتبر نیست.', 422, [
+                'status' => 'وضعیت باید یکی از موارد مجاز باشد: ' . implode('، ', $allowed) . '.',
             ]);
         }
 
@@ -182,11 +182,11 @@ final class AppointmentService
 
         $appointment = $this->appointments->findById($appointmentId);
         if ($appointment === null) {
-            throw new ApiException('Appointment not found.', 404);
+            throw new ApiException('نوبت موردنظر یافت نشد.', 404);
         }
 
         if ($appointment['status'] === 'Cancelled') {
-            throw new ApiException('Cancelled appointments cannot be changed to another status.', 422);
+            throw new ApiException('امکان تغییر وضعیت نوبت لغوشده وجود ندارد.', 422);
         }
 
         $this->appointments->updateStatus($appointmentId, $newStatus);

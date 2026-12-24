@@ -33,14 +33,14 @@ final class AuthService
             : null;
 
         if ($this->users->mobileExists($mobile)) {
-            throw new ApiException('This mobile number is already registered.', 409, [
-                'mobile' => 'The mobile number has already been taken.',
+            throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
         if ($email !== null && $this->users->emailExists($email)) {
-            throw new ApiException('This email address is already registered.', 409, [
-                'email' => 'The email has already been taken.',
+            throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
@@ -88,8 +88,8 @@ final class AuthService
 
         $identifier = trim((string) ($data['identifier'] ?? $data['mobile'] ?? $data['email'] ?? ''));
         if ($identifier === '') {
-            throw new ApiException('Mobile or email is required.', 422, [
-                'mobile' => 'Please provide a mobile number or email address.',
+            throw new ApiException('شماره موبایل یا ایمیل الزامی است.', 422, [
+                'mobile' => 'لطفاً شماره موبایل یا ایمیل خود را وارد کنید.',
             ]);
         }
 
@@ -101,18 +101,18 @@ final class AuthService
         }
 
         if ($userRow === null || !password_verify((string) $data['password'], (string) $userRow['password_hash'])) {
-            throw new ApiException('Invalid credentials.', 401);
+            throw new ApiException('شماره موبایل/ایمیل یا رمز عبور اشتباه است.', 401);
         }
 
         if (!(bool) $userRow['is_active']) {
-            throw new ApiException('This account is deactivated.', 403);
+            throw new ApiException('این حساب کاربری غیرفعال شده است.', 403);
         }
 
         // If doctor, ensure their doctor profile is also active.
         if ($userRow['role'] === 'doctor') {
             $doctor = $this->doctors->findByUserId((int) $userRow['id']);
             if ($doctor === null || !$doctor['is_active']) {
-                throw new ApiException('This doctor account is deactivated.', 403);
+                throw new ApiException('حساب کاربری این پزشک غیرفعال شده است.', 403);
             }
         }
 

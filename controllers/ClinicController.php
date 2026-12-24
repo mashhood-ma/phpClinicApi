@@ -34,7 +34,7 @@ final class ClinicController
         $isAdmin = $user !== null && $user['role'] === 'admin';
 
         if ($clinic === null || (!$isAdmin && !(bool) $clinic['is_active'])) {
-            throw new ApiException('Clinic not found.', 404);
+            throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
         }
 
         $result = $this->formatClinic($clinic);
@@ -55,8 +55,8 @@ final class ClinicController
 
         $name = trim((string) $data['name']);
         if ($this->clinics->nameExists($name)) {
-            throw new ApiException('A clinic with this name already exists.', 409, [
-                'name' => 'The clinic name has already been taken.',
+            throw new ApiException('کلینیکی با این نام قبلاً ثبت شده است.', 409, [
+                'name' => 'نام کلینیک تکراری است.',
             ]);
         }
 
@@ -76,7 +76,7 @@ final class ClinicController
         $id = $this->parseId($params['id'] ?? '');
         $existing = $this->clinics->findById($id);
         if ($existing === null) {
-            throw new ApiException('Clinic not found.', 404);
+            throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
         }
 
         $data = $request->all();
@@ -92,8 +92,8 @@ final class ClinicController
         if (array_key_exists('name', $data)) {
             $name = trim((string) $data['name']);
             if ($this->clinics->nameExists($name, $id)) {
-                throw new ApiException('A clinic with this name already exists.', 409, [
-                    'name' => 'The clinic name has already been taken.',
+                throw new ApiException('کلینیکی با این نام قبلاً ثبت شده است.', 409, [
+                    'name' => 'نام کلینیک تکراری است.',
                 ]);
             }
             $fields['name'] = $name;
@@ -120,7 +120,7 @@ final class ClinicController
         $id = $this->parseId($params['id'] ?? '');
         $existing = $this->clinics->findById($id);
         if ($existing === null) {
-            throw new ApiException('Clinic not found.', 404);
+            throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
         }
 
         $data = $request->all();
@@ -156,7 +156,7 @@ final class ClinicController
     private function parseId(string $raw): int
     {
         if (!ctype_digit($raw) || (int) $raw <= 0) {
-            throw new ApiException('Invalid clinic ID.', 400);
+            throw new ApiException('شناسه کلینیک معتبر نیست.', 400);
         }
         return (int) $raw;
     }

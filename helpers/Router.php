@@ -80,10 +80,10 @@ final class Router
 
         if ($allowedMethods !== []) {
             header('Allow: ' . implode(', ', array_unique($allowedMethods)));
-            Response::error('Method not allowed.', 405);
+            Response::error('متد HTTP ارسال‌شده برای این آدرس مجاز نیست.', 405);
         }
 
-        Response::error('Endpoint not found.', 404);
+        Response::error('آدرس درخواستی یافت نشد.', 404);
     }
 
     private function compilePattern(string $pattern): string

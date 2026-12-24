@@ -60,9 +60,9 @@ try {
     ]);
 
     if ($appConfig['debug']) {
-        Response::error('Database error occurred.', 500, ['detail' => $e->getMessage()]);
+        Response::error('خطایی در ارتباط با پایگاه داده رخ داد.', 500, ['detail' => $e->getMessage()]);
     }
-    Response::error('Internal database error.', 500);
+    Response::error('خطای داخلی پایگاه داده رخ داد. لطفاً بعداً دوباره تلاش کنید.', 500);
 } catch (Throwable $e) {
     Logger::error('Unhandled exception: ' . $e->getMessage(), [
         'file' => $e->getFile(),
@@ -71,7 +71,7 @@ try {
     ]);
 
     if ($appConfig['debug']) {
-        Response::error('Internal server error.', 500, ['detail' => $e->getMessage()]);
+        Response::error('خطای داخلی سرور رخ داد.', 500, ['detail' => $e->getMessage()]);
     }
-    Response::error('Internal server error.', 500);
+    Response::error('خطای داخلی سرور رخ داد. لطفاً بعداً دوباره تلاش کنید.', 500);
 }

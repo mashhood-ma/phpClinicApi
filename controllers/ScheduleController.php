@@ -23,7 +23,7 @@ final class ScheduleController
         $this->ensureAdminOrOwningDoctor($request, $doctorId);
 
         if ($this->doctors->findById($doctorId) === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         Response::success($this->workingHours->listByDoctor($doctorId), 'Working hours retrieved.');
@@ -62,7 +62,7 @@ final class ScheduleController
     {
         $id = $this->parseId($params['id'] ?? '', 'working hour');
         if ($this->workingHours->findById($id) === null) {
-            throw new ApiException('Working hour not found.', 404);
+            throw new ApiException('ساعت کاری موردنظر یافت نشد.', 404);
         }
         $this->workingHours->delete($id);
         Response::success(null, 'Working hour deleted successfully.');
@@ -81,7 +81,7 @@ final class ScheduleController
         $this->ensureAdminOrOwningDoctor($request, $doctorId);
 
         if ($this->doctors->findById($doctorId) === null) {
-            throw new ApiException('Doctor not found.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد.', 404);
         }
 
         $filters = $this->extractDateFilters($request);
@@ -97,7 +97,7 @@ final class ScheduleController
         $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
         $doctor = $this->doctors->findById($doctorId, true);
         if ($doctor === null) {
-            throw new ApiException('Doctor not found or inactive.', 404);
+            throw new ApiException('پزشک موردنظر یافت نشد یا غیرفعال است.', 404);
         }
 
         $filters = $this->extractDateFilters($request);
@@ -140,7 +140,7 @@ final class ScheduleController
     {
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
         if ($user['role'] === 'admin') {
             return;
@@ -148,7 +148,7 @@ final class ScheduleController
         if ($user['role'] === 'doctor' && (int) ($user['doctor']['id'] ?? 0) === $doctorId) {
             return;
         }
-        throw new ApiException('You do not have permission to access this doctor\'s schedule.', 403);
+        throw new ApiException('شما مجوز دسترسی به برنامه کاری این پزشک را ندارید.', 403);
     }
 
     private function extractDateFilters(Request $request): array
@@ -159,7 +159,13 @@ final class ScheduleController
             if ($value !== null && trim((string) $value) !== '') {
                 $date = trim((string) $value);
                 if (!Validator::isValidDate($date)) {
-                    throw new ApiException("Invalid {$key} format. Expected YYYY-MM-DD.", 422);
+                    $label = match ($key) {
+                        'date' => 'تاریخ',
+                        'from' => 'تاریخ شروع',
+                        'to' => 'تاریخ پایان',
+                        default => $key,
+                    };
+                    throw new ApiException("فرمت {$label} معتبر نیست. فرمت مجاز YYYY-MM-DD است.", 422);
                 }
                 $filters[$key] = $date;
             }
@@ -170,7 +176,13 @@ final class ScheduleController
     private function parseId(string $raw, string $label): int
     {
         if (!ctype_digit($raw) || (int) $raw <= 0) {
-            throw new ApiException("Invalid {$label} ID.", 400);
+            $persianLabel = match ($label) {
+                'doctor' => 'پزشک',
+                'working hour' => 'ساعت کاری',
+                'slot' => 'زمان نوبت',
+                default => $label,
+            };
+            throw new ApiException("شناسه {$persianLabel} معتبر نیست.", 400);
         }
         return (int) $raw;
     }

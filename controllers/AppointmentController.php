@@ -17,7 +17,7 @@ final class AppointmentController
     {
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
 
         $filters = [
@@ -51,19 +51,19 @@ final class AppointmentController
         $id = $this->parseId($params['id'] ?? '');
         $appointment = $this->appointments->findById($id);
         if ($appointment === null) {
-            throw new ApiException('Appointment not found.', 404);
+            throw new ApiException('نوبت موردنظر یافت نشد.', 404);
         }
 
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
 
         if ($user['role'] === 'patient' && $appointment['patient_id'] !== (int) ($user['patient']['id'] ?? 0)) {
-            throw new ApiException('You do not have permission to view this appointment.', 403);
+            throw new ApiException('شما مجوز مشاهده این نوبت را ندارید.', 403);
         }
         if ($user['role'] === 'doctor' && $appointment['doctor_id'] !== (int) ($user['doctor']['id'] ?? 0)) {
-            throw new ApiException('You do not have permission to view this appointment.', 403);
+            throw new ApiException('شما مجوز مشاهده این نوبت را ندارید.', 403);
         }
 
         Response::success($appointment, 'Appointment retrieved.');
@@ -73,7 +73,7 @@ final class AppointmentController
     {
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
 
         $appointment = $this->service->bookAppointment($user, $request->all());
@@ -85,7 +85,7 @@ final class AppointmentController
         $id = $this->parseId($params['id'] ?? '');
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
 
         $reason = $request->input('reason');
@@ -103,7 +103,7 @@ final class AppointmentController
         $id = $this->parseId($params['id'] ?? '');
         $user = $request->user();
         if ($user === null) {
-            throw new ApiException('Authentication required.', 401);
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
         }
 
         $data = $request->all();
@@ -126,7 +126,7 @@ final class AppointmentController
     private function parseId(string $raw): int
     {
         if (!ctype_digit($raw) || (int) $raw <= 0) {
-            throw new ApiException('Invalid appointment ID.', 400);
+            throw new ApiException('شناسه نوبت معتبر نیست.', 400);
         }
         return (int) $raw;
     }
