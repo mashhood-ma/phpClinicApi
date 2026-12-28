@@ -59,6 +59,33 @@
           }
         },
         {
+          "name": "Register Doctor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.success && res.data && res.data.token) {",
+                  "  pm.collectionVariables.set('token', res.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"دکتر جدید\",\n  \"mobile\": \"09123450001\",\n  \"password\": \"Doctor@123\",\n  \"email\": \"doctor.new@example.com\",\n  \"clinic_id\": 1,\n  \"specialty\": \"متخصص داخلی\",\n  \"medical_license_number\": \"MD-54321\",\n  \"biography\": \"متخصص داخلی\",\n  \"work_experience\": \"۵ سال سابقه\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/register-doctor"
+          }
+        },
+        {
           "name": "Login (Admin / Doctor / Patient)",
           "event": [
             {
@@ -251,7 +278,7 @@
           }
         },
         {
-          "name": "Create Working Hour (Admin)",
+          "name": "Create Working Hour (Admin / Owner Doctor)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -263,7 +290,7 @@
           }
         },
         {
-          "name": "Update Working Hour (Admin)",
+          "name": "Update Working Hour (Admin / Owner Doctor)",
           "request": {
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -275,7 +302,7 @@
           }
         },
         {
-          "name": "Toggle Working Hour Status (Admin)",
+          "name": "Toggle Working Hour Status (Admin / Owner Doctor)",
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -287,14 +314,14 @@
           }
         },
         {
-          "name": "Delete Working Hour (Admin)",
+          "name": "Delete Working Hour (Admin / Owner Doctor)",
           "request": {
             "method": "DELETE",
             "url": "{{base_url}}/api/working-hours/1"
           }
         },
         {
-          "name": "Generate Slots (Admin)",
+          "name": "Generate Slots (Admin / Owner Doctor)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -313,7 +340,7 @@
           }
         },
         {
-          "name": "Block Slot (Admin)",
+          "name": "Block Slot (Admin / Owner Doctor)",
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -325,14 +352,14 @@
           }
         },
         {
-          "name": "Unblock Slot (Admin)",
+          "name": "Unblock Slot (Admin / Owner Doctor)",
           "request": {
             "method": "PATCH",
             "url": "{{base_url}}/api/slots/1/unblock"
           }
         },
         {
-          "name": "Block Day or Time Range (Admin)",
+          "name": "Block Day or Time Range (Admin / Owner Doctor)",
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
