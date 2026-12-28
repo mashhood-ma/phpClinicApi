@@ -67,6 +67,7 @@ final class SlotModel
         $conditions = [
             's.doctor_id = :doctor_id',
             "s.status = 'available'",
+            's.clinic_id = d.clinic_id',
             'd.is_active = 1',
             'u.is_active = 1',
             'c.is_active = 1',
@@ -184,6 +185,23 @@ final class SlotModel
              WHERE {$where}"
         );
         $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
+    public function syncClinicForDoctor(int $doctorId, int $clinicId): int
+    {
+        $stmt = $this->pdo->prepare(
+            "UPDATE appointment_slots
+             SET clinic_id = :clinic_id
+             WHERE doctor_id = :doctor_id
+               AND status IN ('available', 'blocked')
+               AND clinic_id <> :clinic_id_check"
+        );
+        $stmt->execute([
+            ':clinic_id' => $clinicId,
+            ':doctor_id' => $doctorId,
+            ':clinic_id_check' => $clinicId,
+        ]);
         return $stmt->rowCount();
     }
 

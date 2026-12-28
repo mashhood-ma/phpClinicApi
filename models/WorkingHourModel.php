@@ -143,6 +143,22 @@ final class WorkingHourModel
         return $stmt->execute([':is_active' => (int) $isActive, ':id' => $id]);
     }
 
+    public function syncClinicForDoctor(int $doctorId, int $clinicId): int
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE doctor_working_hours
+             SET clinic_id = :clinic_id
+             WHERE doctor_id = :doctor_id
+               AND clinic_id <> :clinic_id_check'
+        );
+        $stmt->execute([
+            ':clinic_id' => $clinicId,
+            ':doctor_id' => $doctorId,
+            ':clinic_id_check' => $clinicId,
+        ]);
+        return $stmt->rowCount();
+    }
+
     public function delete(int $id): bool
     {
         $stmt = $this->pdo->prepare('DELETE FROM doctor_working_hours WHERE id = :id');

@@ -27,6 +27,7 @@ final class UserModel
             'SELECT id, name, mobile, email, password_hash, role, is_active, created_at, updated_at
              FROM users
              WHERE mobile = :mobile
+             ORDER BY is_active DESC, id DESC
              LIMIT 1'
         );
         $stmt->execute([':mobile' => $mobile]);
@@ -40,6 +41,7 @@ final class UserModel
             'SELECT id, name, mobile, email, password_hash, role, is_active, created_at, updated_at
              FROM users
              WHERE email = :email
+             ORDER BY is_active DESC, id DESC
              LIMIT 1'
         );
         $stmt->execute([':email' => $email]);
@@ -51,12 +53,12 @@ final class UserModel
     {
         if ($excludeId !== null) {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM users WHERE mobile = :mobile AND id <> :exclude_id LIMIT 1'
+                'SELECT 1 FROM users WHERE mobile = :mobile AND is_active = 1 AND id <> :exclude_id LIMIT 1'
             );
             $stmt->execute([':mobile' => $mobile, ':exclude_id' => $excludeId]);
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM users WHERE mobile = :mobile LIMIT 1'
+                'SELECT 1 FROM users WHERE mobile = :mobile AND is_active = 1 LIMIT 1'
             );
             $stmt->execute([':mobile' => $mobile]);
         }
@@ -67,12 +69,12 @@ final class UserModel
     {
         if ($excludeId !== null) {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM users WHERE email = :email AND id <> :exclude_id LIMIT 1'
+                'SELECT 1 FROM users WHERE email = :email AND is_active = 1 AND id <> :exclude_id LIMIT 1'
             );
             $stmt->execute([':email' => $email, ':exclude_id' => $excludeId]);
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM users WHERE email = :email LIMIT 1'
+                'SELECT 1 FROM users WHERE email = :email AND is_active = 1 LIMIT 1'
             );
             $stmt->execute([':email' => $email]);
         }

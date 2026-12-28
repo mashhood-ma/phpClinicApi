@@ -23,11 +23,19 @@ CREATE TABLE IF NOT EXISTS `users` (
     `password_hash` VARCHAR(255) NOT NULL,
     `role` ENUM('admin', 'doctor', 'patient') NOT NULL DEFAULT 'patient',
     `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `active_mobile` VARCHAR(20) GENERATED ALWAYS AS (
+        CASE WHEN `is_active` = 1 THEN `mobile` ELSE NULL END
+    ) STORED,
+    `active_email` VARCHAR(150) GENERATED ALWAYS AS (
+        CASE WHEN `is_active` = 1 THEN `email` ELSE NULL END
+    ) STORED,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_users_mobile` (`mobile`),
-    UNIQUE KEY `uq_users_email` (`email`),
+    UNIQUE KEY `uq_users_active_mobile` (`active_mobile`),
+    UNIQUE KEY `uq_users_active_email` (`active_email`),
+    KEY `idx_users_mobile` (`mobile`),
+    KEY `idx_users_email` (`email`),
     KEY `idx_users_role_active` (`role`, `is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -66,11 +74,15 @@ CREATE TABLE IF NOT EXISTS `doctors` (
     `biography` TEXT NULL DEFAULT NULL,
     `work_experience` TEXT NULL DEFAULT NULL,
     `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `active_license` VARCHAR(50) GENERATED ALWAYS AS (
+        CASE WHEN `is_active` = 1 THEN `medical_license_number` ELSE NULL END
+    ) STORED,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_doctors_user_id` (`user_id`),
-    UNIQUE KEY `uq_doctors_license_number` (`medical_license_number`),
+    UNIQUE KEY `uq_doctors_active_license` (`active_license`),
+    KEY `idx_doctors_license_number` (`medical_license_number`),
     KEY `idx_doctors_clinic_active` (`clinic_id`, `is_active`),
     KEY `idx_doctors_specialty` (`specialty`),
     CONSTRAINT `fk_doctors_user`
@@ -112,10 +124,13 @@ CREATE TABLE IF NOT EXISTS `doctor_working_hours` (
     `end_time` TIME NOT NULL,
     `slot_duration_minutes` SMALLINT UNSIGNED NOT NULL DEFAULT 30,
     `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `active_flag` TINYINT(1) GENERATED ALWAYS AS (
+        CASE WHEN `is_active` = 1 THEN 1 ELSE NULL END
+    ) STORED,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_working_hours_window` (`doctor_id`, `day_of_week`, `start_time`, `end_time`),
+    UNIQUE KEY `uq_working_hours_active_window` (`doctor_id`, `day_of_week`, `start_time`, `end_time`, `active_flag`),
     KEY `idx_working_hours_doctor_day` (`doctor_id`, `day_of_week`, `is_active`),
     KEY `idx_working_hours_clinic` (`clinic_id`),
     CONSTRAINT `chk_wh_day_of_week` CHECK (`day_of_week` BETWEEN 0 AND 6),

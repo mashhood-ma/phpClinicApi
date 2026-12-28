@@ -94,12 +94,12 @@ final class DoctorModel
     {
         if ($excludeDoctorId !== null) {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM doctors WHERE medical_license_number = :license AND id <> :exclude_id LIMIT 1'
+                'SELECT 1 FROM doctors WHERE medical_license_number = :license AND is_active = 1 AND id <> :exclude_id LIMIT 1'
             );
             $stmt->execute([':license' => $licenseNumber, ':exclude_id' => $excludeDoctorId]);
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM doctors WHERE medical_license_number = :license LIMIT 1'
+                'SELECT 1 FROM doctors WHERE medical_license_number = :license AND is_active = 1 LIMIT 1'
             );
             $stmt->execute([':license' => $licenseNumber]);
         }

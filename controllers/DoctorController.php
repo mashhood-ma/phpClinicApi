@@ -8,6 +8,7 @@ final class DoctorController
     private UserModel $users;
     private ClinicModel $clinics;
     private WorkingHourModel $workingHours;
+    private SlotModel $slots;
     private AppointmentModel $appointments;
     private PatientModel $patients;
 
@@ -17,6 +18,7 @@ final class DoctorController
         $this->users = new UserModel($pdo);
         $this->clinics = new ClinicModel($pdo);
         $this->workingHours = new WorkingHourModel($pdo);
+        $this->slots = new SlotModel($pdo);
         $this->appointments = new AppointmentModel($pdo);
         $this->patients = new PatientModel($pdo);
     }
@@ -86,30 +88,35 @@ final class DoctorController
         $license = trim((string) $data['medical_license_number']);
         $clinicId = (int) $data['clinic_id'];
 
+        $isActive = array_key_exists('is_active', $data) ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : true;
+
         $clinic = $this->clinics->findById($clinicId);
         if ($clinic === null) {
             throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
         }
+        if ($isActive && !(bool) $clinic['is_active']) {
+            throw new ApiException('کلینیک انتخاب‌شده غیرفعال است. لطفاً یک کلینیک فعال انتخاب کنید.', 422, [
+                'clinic_id' => 'امکان ثبت پزشک فعال در کلینیک غیرفعال وجود ندارد.',
+            ]);
+        }
 
-        if ($this->users->mobileExists($mobile)) {
+        if ($isActive && $this->users->mobileExists($mobile)) {
             throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
                 'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
-        if ($email !== null && $this->users->emailExists($email)) {
+        if ($isActive && $email !== null && $this->users->emailExists($email)) {
             throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
                 'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
             ]);
         }
 
-        if ($this->doctors->licenseExists($license)) {
+        if ($isActive && $this->doctors->licenseExists($license)) {
             throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
                 'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
             ]);
         }
-
-        $isActive = array_key_exists('is_active', $data) ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : true;
 
         $this->pdo->beginTransaction();
         try {
@@ -170,56 +177,55 @@ final class DoctorController
 
         $userFields = [];
         $doctorFields = [];
+        $targetIsActive = array_key_exists('is_active', $data)
+            ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)
+            : (bool) $existing['is_active'];
+        $targetMobile = array_key_exists('mobile', $data)
+            ? Validator::normalizeMobile((string) $data['mobile'])
+            : (string) $existing['mobile'];
+        $targetEmail = array_key_exists('email', $data)
+            ? ($data['email'] !== null && trim((string) $data['email']) !== '' ? strtolower(trim((string) $data['email'])) : null)
+            : $existing['email'];
+        $targetLicense = array_key_exists('medical_license_number', $data)
+            ? trim((string) $data['medical_license_number'])
+            : (string) $existing['medical_license_number'];
+        $targetClinicId = array_key_exists('clinic_id', $data)
+            ? (int) $data['clinic_id']
+            : (int) $existing['clinic_id'];
 
         if (array_key_exists('name', $data)) {
             $userFields['name'] = trim((string) $data['name']);
         }
         if (array_key_exists('mobile', $data)) {
-            $mobile = Validator::normalizeMobile((string) $data['mobile']);
-            if ($this->users->mobileExists($mobile, $existing['user_id'])) {
-                throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
-                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
-                ]);
-            }
-            $userFields['mobile'] = $mobile;
+            $userFields['mobile'] = $targetMobile;
         }
         if (array_key_exists('email', $data)) {
-            $email = $data['email'] !== null && trim((string) $data['email']) !== ''
-                ? strtolower(trim((string) $data['email']))
-                : null;
-            if ($email !== null && $this->users->emailExists($email, $existing['user_id'])) {
-                throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
-                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
-                ]);
-            }
-            $userFields['email'] = $email;
+            $userFields['email'] = $targetEmail;
         }
         if (array_key_exists('password', $data)) {
             $userFields['password_hash'] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
         }
         if (array_key_exists('is_active', $data)) {
-            $active = filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN);
-            $userFields['is_active'] = $active;
-            $doctorFields['is_active'] = $active;
+            $userFields['is_active'] = $targetIsActive;
+            $doctorFields['is_active'] = $targetIsActive;
         }
         if (array_key_exists('clinic_id', $data)) {
-            $clinicId = (int) $data['clinic_id'];
-            if ($this->clinics->findById($clinicId) === null) {
+            $clinic = $this->clinics->findById($targetClinicId);
+            if ($clinic === null) {
                 throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
             }
-            $doctorFields['clinic_id'] = $clinicId;
+            if ($targetIsActive && !(bool) $clinic['is_active']) {
+                throw new ApiException('کلینیک انتخاب‌شده غیرفعال است. لطفاً یک کلینیک فعال انتخاب کنید.', 422, [
+                    'clinic_id' => 'امکان انتقال پزشک فعال به کلینیک غیرفعال وجود ندارد.',
+                ]);
+            }
+            $doctorFields['clinic_id'] = $targetClinicId;
         }
         if (array_key_exists('specialty', $data)) {
             $doctorFields['specialty'] = trim((string) $data['specialty']);
         }
         if (array_key_exists('medical_license_number', $data)) {
-            $license = trim((string) $data['medical_license_number']);
-            if ($this->doctors->licenseExists($license, $id)) {
-                throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
-                    'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
-                ]);
-            }
-            $doctorFields['medical_license_number'] = $license;
+            $doctorFields['medical_license_number'] = $targetLicense;
         }
         if (array_key_exists('profile_image', $data)) {
             $doctorFields['profile_image'] = $data['profile_image'] !== null && trim((string) $data['profile_image']) !== ''
@@ -233,6 +239,31 @@ final class DoctorController
             $doctorFields['work_experience'] = $data['work_experience'] !== null ? trim((string) $data['work_experience']) : null;
         }
 
+        if ($targetIsActive && (array_key_exists('mobile', $data) || array_key_exists('is_active', $data))) {
+            if ($this->users->mobileExists($targetMobile, $existing['user_id'])) {
+                throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+        }
+        if ($targetIsActive && $targetEmail !== null && (array_key_exists('email', $data) || array_key_exists('is_active', $data))) {
+            if ($this->users->emailExists($targetEmail, $existing['user_id'])) {
+                throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+        }
+        if ($targetIsActive && (array_key_exists('medical_license_number', $data) || array_key_exists('is_active', $data))) {
+            if ($this->doctors->licenseExists($targetLicense, $id)) {
+                throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
+                    'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
+                ]);
+            }
+        }
+
+        $clinicChanged = array_key_exists('clinic_id', $doctorFields)
+            && $targetClinicId !== (int) $existing['clinic_id'];
+
         $this->pdo->beginTransaction();
         try {
             if ($userFields !== []) {
@@ -240,6 +271,10 @@ final class DoctorController
             }
             if ($doctorFields !== []) {
                 $this->doctors->update($id, $doctorFields);
+            }
+            if ($clinicChanged) {
+                $this->workingHours->syncClinicForDoctor($id, $targetClinicId);
+                $this->slots->syncClinicForDoctor($id, $targetClinicId);
             }
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -267,6 +302,24 @@ final class DoctorController
         ]);
 
         $isActive = filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN);
+
+        if ($isActive) {
+            if ($this->users->mobileExists((string) $existing['mobile'], $existing['user_id'])) {
+                throw new ApiException('کاربر فعال دیگری با این شماره موبایل ثبت شده است.', 409, [
+                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            if ($existing['email'] !== null && $this->users->emailExists((string) $existing['email'], $existing['user_id'])) {
+                throw new ApiException('کاربر فعال دیگری با این ایمیل ثبت شده است.', 409, [
+                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            if ($this->doctors->licenseExists((string) $existing['medical_license_number'], $id)) {
+                throw new ApiException('پزشک فعال دیگری با این کد نظام پزشکی ثبت شده است.', 409, [
+                    'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
+                ]);
+            }
+        }
 
         $this->pdo->beginTransaction();
         try {
