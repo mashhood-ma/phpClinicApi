@@ -32,6 +32,7 @@ final class ScheduleController
     public function storeWorkingHour(Request $request, array $params): void
     {
         $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $this->ensureAdminOrOwningDoctor($request, $doctorId);
         $wh = $this->scheduleService->createWorkingHour($doctorId, $request->all());
         Response::success($wh, 'Working hour created successfully.', 201);
     }
@@ -39,6 +40,11 @@ final class ScheduleController
     public function updateWorkingHour(Request $request, array $params): void
     {
         $id = $this->parseId($params['id'] ?? '', 'working hour');
+        $existing = $this->workingHours->findById($id);
+        if ($existing === null) {
+            throw new ApiException('ساعت کاری موردنظر یافت نشد.', 404);
+        }
+        $this->ensureAdminOrOwningDoctor($request, (int) $existing['doctor_id']);
         $wh = $this->scheduleService->updateWorkingHour($id, $request->all());
         Response::success($wh, 'Working hour updated successfully.');
     }
@@ -46,6 +52,11 @@ final class ScheduleController
     public function toggleWorkingHourStatus(Request $request, array $params): void
     {
         $id = $this->parseId($params['id'] ?? '', 'working hour');
+        $existing = $this->workingHours->findById($id);
+        if ($existing === null) {
+            throw new ApiException('ساعت کاری موردنظر یافت نشد.', 404);
+        }
+        $this->ensureAdminOrOwningDoctor($request, (int) $existing['doctor_id']);
         $data = $request->all();
         $validator = new Validator();
         $validator->passes($data, [
@@ -61,9 +72,11 @@ final class ScheduleController
     public function deleteWorkingHour(Request $request, array $params): void
     {
         $id = $this->parseId($params['id'] ?? '', 'working hour');
-        if ($this->workingHours->findById($id) === null) {
+        $existing = $this->workingHours->findById($id);
+        if ($existing === null) {
             throw new ApiException('ساعت کاری موردنظر یافت نشد.', 404);
         }
+        $this->ensureAdminOrOwningDoctor($request, (int) $existing['doctor_id']);
         $this->workingHours->delete($id);
         Response::success(null, 'Working hour deleted successfully.');
     }
@@ -71,6 +84,7 @@ final class ScheduleController
     public function generateSlots(Request $request, array $params): void
     {
         $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $this->ensureAdminOrOwningDoctor($request, $doctorId);
         $result = $this->scheduleService->generateSlots($doctorId, $request->all());
         Response::success($result, 'Appointment slots generated successfully.', 201);
     }
@@ -117,6 +131,11 @@ final class ScheduleController
     public function blockSlot(Request $request, array $params): void
     {
         $slotId = $this->parseId($params['id'] ?? '', 'slot');
+        $existing = $this->slots->findById($slotId);
+        if ($existing === null) {
+            throw new ApiException('زمان نوبت موردنظر یافت نشد.', 404);
+        }
+        $this->ensureAdminOrOwningDoctor($request, (int) $existing['doctor_id']);
         $reason = $request->input('reason');
         $slot = $this->scheduleService->blockSlot($slotId, is_string($reason) ? trim($reason) : null);
         Response::success($slot, 'Slot blocked successfully.');
@@ -125,6 +144,11 @@ final class ScheduleController
     public function unblockSlot(Request $request, array $params): void
     {
         $slotId = $this->parseId($params['id'] ?? '', 'slot');
+        $existing = $this->slots->findById($slotId);
+        if ($existing === null) {
+            throw new ApiException('زمان نوبت موردنظر یافت نشد.', 404);
+        }
+        $this->ensureAdminOrOwningDoctor($request, (int) $existing['doctor_id']);
         $slot = $this->scheduleService->unblockSlot($slotId);
         Response::success($slot, 'Slot unblocked successfully.');
     }
@@ -132,6 +156,7 @@ final class ScheduleController
     public function blockDayOrRange(Request $request, array $params): void
     {
         $doctorId = $this->parseId($params['id'] ?? '', 'doctor');
+        $this->ensureAdminOrOwningDoctor($request, $doctorId);
         $result = $this->scheduleService->blockDayOrRange($doctorId, $request->all());
         Response::success($result, 'Slots blocked successfully.');
     }

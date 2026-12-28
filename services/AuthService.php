@@ -7,6 +7,7 @@ final class AuthService
     private UserModel $users;
     private PatientModel $patients;
     private DoctorModel $doctors;
+    private ClinicModel $clinics;
     private TokenModel $tokens;
 
     public function __construct(private readonly PDO $pdo)
@@ -14,6 +15,7 @@ final class AuthService
         $this->users = new UserModel($pdo);
         $this->patients = new PatientModel($pdo);
         $this->doctors = new DoctorModel($pdo);
+        $this->clinics = new ClinicModel($pdo);
         $this->tokens = new TokenModel($pdo);
     }
 
@@ -58,6 +60,98 @@ final class AuthService
             $this->patients->create($userId);
             $tokenPayload = $this->issueToken($userId, 'patient-register');
 
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $user = $this->buildUserProfile($userId);
+
+        return [
+            'user' => $user,
+            'token' => $tokenPayload['token'],
+            'token_type' => 'Bearer',
+            'expires_at' => $tokenPayload['expires_at'],
+        ];
+    }
+
+    public function registerDoctor(array $data): array
+    {
+        $validator = new Validator();
+        $validator->passes($data, [
+            'name' => 'required|string|min:2|max:150',
+            'mobile' => 'required|mobile',
+            'password' => 'required|string|min:6|max:100',
+            'email' => 'nullable|email|max:150',
+            'clinic_id' => 'required|integer|min:1',
+            'specialty' => 'required|string|min:2|max:150',
+            'medical_license_number' => 'required|string|min:3|max:50',
+            'profile_image' => 'nullable|string|max:500',
+            'biography' => 'nullable|string|max:3000',
+            'work_experience' => 'nullable|string|max:3000',
+        ]);
+
+        $mobile = Validator::normalizeMobile((string) $data['mobile']);
+        $email = isset($data['email']) && trim((string) $data['email']) !== ''
+            ? strtolower(trim((string) $data['email']))
+            : null;
+        $license = trim((string) $data['medical_license_number']);
+        $clinicId = (int) $data['clinic_id'];
+
+        $clinic = $this->clinics->findById($clinicId);
+        if ($clinic === null) {
+            throw new ApiException('کلینیک موردنظر یافت نشد.', 404);
+        }
+        if (!(bool) $clinic['is_active']) {
+            throw new ApiException('کلینیک انتخاب‌شده غیرفعال است. لطفاً یک کلینیک فعال انتخاب کنید.', 422, [
+                'clinic_id' => 'امکان ثبت‌نام پزشک در کلینیک غیرفعال وجود ندارد.',
+            ]);
+        }
+
+        if ($this->users->mobileExists($mobile)) {
+            throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
+            ]);
+        }
+
+        if ($email !== null && $this->users->emailExists($email)) {
+            throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+            ]);
+        }
+
+        if ($this->doctors->licenseExists($license)) {
+            throw new ApiException('پزشکی با این کد نظام پزشکی قبلاً ثبت شده است.', 409, [
+                'medical_license_number' => 'کد نظام پزشکی باید یکتا باشد.',
+            ]);
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $userId = $this->users->create([
+                'name' => trim((string) $data['name']),
+                'mobile' => $mobile,
+                'email' => $email,
+                'password_hash' => password_hash((string) $data['password'], PASSWORD_DEFAULT),
+                'role' => 'doctor',
+                'is_active' => 1,
+            ]);
+
+            $this->doctors->create([
+                'user_id' => $userId,
+                'clinic_id' => $clinicId,
+                'specialty' => trim((string) $data['specialty']),
+                'medical_license_number' => $license,
+                'profile_image' => isset($data['profile_image']) && trim((string) $data['profile_image']) !== '' ? trim((string) $data['profile_image']) : null,
+                'biography' => isset($data['biography']) ? trim((string) $data['biography']) : null,
+                'work_experience' => isset($data['work_experience']) ? trim((string) $data['work_experience']) : null,
+                'is_active' => 1,
+            ]);
+
+            $tokenPayload = $this->issueToken($userId, 'doctor-register');
             $this->pdo->commit();
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {

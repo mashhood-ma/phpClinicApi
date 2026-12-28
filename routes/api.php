@@ -8,6 +8,7 @@ return static function (Router $router, PDO $pdo): void {
     $adminOnly = RoleMiddleware::allow('admin');
     $doctorOnly = RoleMiddleware::allow('doctor');
     $patientOrAdmin = RoleMiddleware::allow('patient', 'admin');
+    $doctorOrAdmin = RoleMiddleware::allow('doctor', 'admin');
 
     $authController = new AuthController($pdo);
     $clinicController = new ClinicController($pdo);
@@ -29,6 +30,7 @@ return static function (Router $router, PDO $pdo): void {
     // Authentication
     // ------------------------------------------------------------------------
     $router->post('/api/auth/register', [$authController, 'register']);
+    $router->post('/api/auth/register-doctor', [$authController, 'registerDoctor']);
     $router->post('/api/auth/login', [$authController, 'login']);
     $router->post('/api/auth/logout', [$authController, 'logout'], [$auth]);
     $router->get('/api/auth/me', [$authController, 'me'], [$auth]);
@@ -63,17 +65,17 @@ return static function (Router $router, PDO $pdo): void {
     // Working Hours & Appointment Slots
     // ------------------------------------------------------------------------
     $router->get('/api/doctors/{id}/working-hours', [$scheduleController, 'listWorkingHours'], [$auth]);
-    $router->post('/api/doctors/{id}/working-hours', [$scheduleController, 'storeWorkingHour'], [$auth, $adminOnly]);
-    $router->put('/api/working-hours/{id}', [$scheduleController, 'updateWorkingHour'], [$auth, $adminOnly]);
-    $router->patch('/api/working-hours/{id}/status', [$scheduleController, 'toggleWorkingHourStatus'], [$auth, $adminOnly]);
-    $router->delete('/api/working-hours/{id}', [$scheduleController, 'deleteWorkingHour'], [$auth, $adminOnly]);
+    $router->post('/api/doctors/{id}/working-hours', [$scheduleController, 'storeWorkingHour'], [$auth, $doctorOrAdmin]);
+    $router->put('/api/working-hours/{id}', [$scheduleController, 'updateWorkingHour'], [$auth, $doctorOrAdmin]);
+    $router->patch('/api/working-hours/{id}/status', [$scheduleController, 'toggleWorkingHourStatus'], [$auth, $doctorOrAdmin]);
+    $router->delete('/api/working-hours/{id}', [$scheduleController, 'deleteWorkingHour'], [$auth, $doctorOrAdmin]);
 
-    $router->post('/api/doctors/{id}/slots/generate', [$scheduleController, 'generateSlots'], [$auth, $adminOnly]);
+    $router->post('/api/doctors/{id}/slots/generate', [$scheduleController, 'generateSlots'], [$auth, $doctorOrAdmin]);
     $router->get('/api/doctors/{id}/slots', [$scheduleController, 'listAllSlots'], [$auth]);
     $router->get('/api/doctors/{id}/available-slots', [$scheduleController, 'availableSlots']);
-    $router->patch('/api/doctors/{id}/days/block', [$scheduleController, 'blockDayOrRange'], [$auth, $adminOnly]);
-    $router->patch('/api/slots/{id}/block', [$scheduleController, 'blockSlot'], [$auth, $adminOnly]);
-    $router->patch('/api/slots/{id}/unblock', [$scheduleController, 'unblockSlot'], [$auth, $adminOnly]);
+    $router->patch('/api/doctors/{id}/days/block', [$scheduleController, 'blockDayOrRange'], [$auth, $doctorOrAdmin]);
+    $router->patch('/api/slots/{id}/block', [$scheduleController, 'blockSlot'], [$auth, $doctorOrAdmin]);
+    $router->patch('/api/slots/{id}/unblock', [$scheduleController, 'unblockSlot'], [$auth, $doctorOrAdmin]);
 
     // ------------------------------------------------------------------------
     // Appointments

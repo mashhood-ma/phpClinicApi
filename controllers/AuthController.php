@@ -17,6 +17,12 @@ final class AuthController
         Response::success($result, 'Patient registered successfully.', 201);
     }
 
+    public function registerDoctor(Request $request): void
+    {
+        $result = $this->authService->registerDoctor($request->all());
+        Response::success($result, 'Doctor registered successfully.', 201);
+    }
+
     public function login(Request $request): void
     {
         $result = $this->authService->login($request->all());
