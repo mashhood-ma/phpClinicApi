@@ -54,12 +54,12 @@ final class ClinicModel
     {
         if ($excludeId !== null) {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM clinics WHERE name = :name AND id <> :exclude_id LIMIT 1'
+                'SELECT 1 FROM clinics WHERE name = :name AND is_active = 1 AND id <> :exclude_id LIMIT 1'
             );
             $stmt->execute([':name' => $name, ':exclude_id' => $excludeId]);
         } else {
             $stmt = $this->pdo->prepare(
-                'SELECT 1 FROM clinics WHERE name = :name LIMIT 1'
+                'SELECT 1 FROM clinics WHERE name = :name AND is_active = 1 LIMIT 1'
             );
             $stmt->execute([':name' => $name]);
         }

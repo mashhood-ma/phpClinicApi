@@ -41,10 +41,14 @@ CREATE TABLE IF NOT EXISTS `clinics` (
     `address` VARCHAR(500) NOT NULL,
     `phone` VARCHAR(30) NULL DEFAULT NULL,
     `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    `active_name` VARCHAR(150) GENERATED ALWAYS AS (
+        CASE WHEN `is_active` = 1 THEN `name` ELSE NULL END
+    ) STORED,
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uq_clinics_name` (`name`),
+    UNIQUE KEY `uq_clinics_active_name` (`active_name`),
+    KEY `idx_clinics_name` (`name`),
     KEY `idx_clinics_is_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

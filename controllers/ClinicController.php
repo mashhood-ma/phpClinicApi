@@ -54,7 +54,8 @@ final class ClinicController
         ]);
 
         $name = trim((string) $data['name']);
-        if ($this->clinics->nameExists($name)) {
+        $isActive = array_key_exists('is_active', $data) ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : true;
+        if ($isActive && $this->clinics->nameExists($name)) {
             throw new ApiException('کلینیکی با این نام قبلاً ثبت شده است.', 409, [
                 'name' => 'نام کلینیک تکراری است.',
             ]);
@@ -64,7 +65,7 @@ final class ClinicController
             'name' => $name,
             'address' => trim((string) $data['address']),
             'phone' => isset($data['phone']) && trim((string) $data['phone']) !== '' ? trim((string) $data['phone']) : null,
-            'is_active' => array_key_exists('is_active', $data) ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN) : true,
+            'is_active' => $isActive,
         ]);
 
         $clinic = $this->clinics->findById($id);
@@ -89,14 +90,13 @@ final class ClinicController
         ]);
 
         $fields = [];
+        $targetName = array_key_exists('name', $data) ? trim((string) $data['name']) : (string) $existing['name'];
+        $targetIsActive = array_key_exists('is_active', $data)
+            ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)
+            : (bool) $existing['is_active'];
+
         if (array_key_exists('name', $data)) {
-            $name = trim((string) $data['name']);
-            if ($this->clinics->nameExists($name, $id)) {
-                throw new ApiException('کلینیکی با این نام قبلاً ثبت شده است.', 409, [
-                    'name' => 'نام کلینیک تکراری است.',
-                ]);
-            }
-            $fields['name'] = $name;
+            $fields['name'] = $targetName;
         }
         if (array_key_exists('address', $data)) {
             $fields['address'] = trim((string) $data['address']);
@@ -107,7 +107,15 @@ final class ClinicController
                 : null;
         }
         if (array_key_exists('is_active', $data)) {
-            $fields['is_active'] = filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN);
+            $fields['is_active'] = $targetIsActive;
+        }
+
+        if ($targetIsActive && (array_key_exists('name', $data) || array_key_exists('is_active', $data))) {
+            if ($this->clinics->nameExists($targetName, $id)) {
+                throw new ApiException('کلینیکی با این نام قبلاً ثبت شده است.', 409, [
+                    'name' => 'نام کلینیک تکراری است.',
+                ]);
+            }
         }
 
         $this->clinics->update($id, $fields);
@@ -130,6 +138,11 @@ final class ClinicController
         ]);
 
         $isActive = filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN);
+        if ($isActive && $this->clinics->nameExists((string) $existing['name'], $id)) {
+            throw new ApiException('کلینیک فعال دیگری با این نام ثبت شده است.', 409, [
+                'name' => 'نام کلینیک تکراری است.',
+            ]);
+        }
         $this->clinics->setActive($id, $isActive);
 
         $clinic = $this->clinics->findById($id);
