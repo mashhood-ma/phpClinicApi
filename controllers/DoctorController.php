@@ -352,6 +352,95 @@ final class DoctorController
         Response::success($doctor, 'Doctor profile retrieved.');
     }
 
+    public function updateMyProfile(Request $request): void
+    {
+        $user = $request->user();
+        $doctorId = (int) ($user['doctor']['id'] ?? 0);
+        $existing = $this->doctors->findById($doctorId);
+        if ($existing === null) {
+            throw new ApiException('پروفایل پزشک یافت نشد.', 404);
+        }
+
+        $data = $request->all();
+        $validator = new Validator();
+        $validator->passes($data, [
+            'name' => 'sometimes|string|min:2|max:150',
+            'mobile' => 'sometimes|mobile',
+            'email' => 'sometimes|nullable|email|max:150',
+            'password' => 'sometimes|string|min:6|max:100',
+            'specialty' => 'sometimes|string|min:2|max:150',
+            'profile_image' => 'sometimes|nullable|string|max:500',
+            'biography' => 'sometimes|nullable|string|max:3000',
+            'work_experience' => 'sometimes|nullable|string|max:3000',
+        ]);
+
+        $userFields = [];
+        $doctorFields = [];
+
+        if (array_key_exists('name', $data)) {
+            $userFields['name'] = trim((string) $data['name']);
+        }
+        if (array_key_exists('mobile', $data)) {
+            $mobile = Validator::normalizeMobile((string) $data['mobile']);
+            if ($this->users->mobileExists($mobile, $existing['user_id'])) {
+                throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            $userFields['mobile'] = $mobile;
+        }
+        if (array_key_exists('email', $data)) {
+            $email = $data['email'] !== null && trim((string) $data['email']) !== ''
+                ? strtolower(trim((string) $data['email']))
+                : null;
+            if ($email !== null && $this->users->emailExists($email, $existing['user_id'])) {
+                throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            $userFields['email'] = $email;
+        }
+        if (array_key_exists('password', $data)) {
+            $userFields['password_hash'] = password_hash((string) $data['password'], PASSWORD_DEFAULT);
+        }
+        if (array_key_exists('specialty', $data)) {
+            $doctorFields['specialty'] = trim((string) $data['specialty']);
+        }
+        if (array_key_exists('profile_image', $data)) {
+            $doctorFields['profile_image'] = $data['profile_image'] !== null && trim((string) $data['profile_image']) !== ''
+                ? trim((string) $data['profile_image'])
+                : null;
+        }
+        if (array_key_exists('biography', $data)) {
+            $doctorFields['biography'] = $data['biography'] !== null ? trim((string) $data['biography']) : null;
+        }
+        if (array_key_exists('work_experience', $data)) {
+            $doctorFields['work_experience'] = $data['work_experience'] !== null ? trim((string) $data['work_experience']) : null;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            if ($userFields !== []) {
+                $this->users->update($existing['user_id'], $userFields);
+            }
+            if ($doctorFields !== []) {
+                $this->doctors->update($doctorId, $doctorFields);
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        $doctor = $this->doctors->findById($doctorId);
+        if ($doctor !== null) {
+            $doctor['working_hours'] = $this->workingHours->listByDoctor($doctorId);
+        }
+        Response::success($doctor, 'Doctor profile updated successfully.');
+    }
+
     public function myWorkingHours(Request $request): void
     {
         $user = $request->user();

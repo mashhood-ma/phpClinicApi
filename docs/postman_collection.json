@@ -246,6 +246,18 @@
           "request": { "method": "GET", "url": "{{base_url}}/api/doctor/profile" }
         },
         {
+          "name": "Update My Profile (Doctor)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"دکتر علی رضایی\",\n  \"specialty\": \"متخصص قلب و عروق\",\n  \"biography\": \"بیوگرافی جدید پزشک\",\n  \"work_experience\": \"۱۲ سال سابقه تخصصی\"\n}"
+            },
+            "url": "{{base_url}}/api/doctor/profile"
+          }
+        },
+        {
           "name": "My Working Hours (Doctor)",
           "request": { "method": "GET", "url": "{{base_url}}/api/doctor/working-hours" }
         },
@@ -402,7 +414,7 @@
           }
         },
         {
-          "name": "Cancel Appointment (Patient / Admin)",
+          "name": "Cancel Appointment (Patient / Doctor / Admin)",
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -414,7 +426,7 @@
           }
         },
         {
-          "name": "Update Appointment Status (Admin)",
+          "name": "Update Appointment Status (Doctor / Admin)",
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],

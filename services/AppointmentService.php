@@ -133,6 +133,11 @@ final class AppointmentService
                 if ((int) $appointment['patient_id'] !== $patientId) {
                     throw new ApiException('شما فقط مجاز به لغو نوبت‌های خودتان هستید.', 403);
                 }
+            } elseif ($authUser['role'] === 'doctor') {
+                $doctorId = (int) ($authUser['doctor']['id'] ?? 0);
+                if ((int) $appointment['doctor_id'] !== $doctorId) {
+                    throw new ApiException('شما فقط مجاز به لغو نوبت‌های خودتان هستید.', 403);
+                }
             } elseif ($authUser['role'] !== 'admin') {
                 throw new ApiException('شما مجوز لغو این نوبت را ندارید.', 403);
             }
@@ -183,6 +188,15 @@ final class AppointmentService
         $appointment = $this->appointments->findById($appointmentId);
         if ($appointment === null) {
             throw new ApiException('نوبت موردنظر یافت نشد.', 404);
+        }
+
+        if ($authUser['role'] === 'doctor') {
+            $doctorId = (int) ($authUser['doctor']['id'] ?? 0);
+            if ((int) $appointment['doctor_id'] !== $doctorId) {
+                throw new ApiException('شما فقط مجاز به تغییر وضعیت نوبت‌های خودتان هستید.', 403);
+            }
+        } elseif ($authUser['role'] !== 'admin') {
+            throw new ApiException('شما مجوز تغییر وضعیت این نوبت را ندارید.', 403);
         }
 
         if ($appointment['status'] === 'Cancelled') {

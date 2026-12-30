@@ -48,6 +48,7 @@ return static function (Router $router, PDO $pdo): void {
     // Doctor Self-Service
     // ------------------------------------------------------------------------
     $router->get('/api/doctor/profile', [$doctorController, 'myProfile'], [$auth, $doctorOnly]);
+    $router->put('/api/doctor/profile', [$doctorController, 'updateMyProfile'], [$auth, $doctorOnly]);
     $router->get('/api/doctor/working-hours', [$doctorController, 'myWorkingHours'], [$auth, $doctorOnly]);
     $router->get('/api/doctor/appointments', [$doctorController, 'myAppointments'], [$auth, $doctorOnly]);
     $router->get('/api/doctor/patients', [$doctorController, 'myPatients'], [$auth, $doctorOnly]);
@@ -83,8 +84,8 @@ return static function (Router $router, PDO $pdo): void {
     $router->get('/api/appointments', [$appointmentController, 'index'], [$auth]);
     $router->get('/api/appointments/{id}', [$appointmentController, 'show'], [$auth]);
     $router->post('/api/appointments', [$appointmentController, 'store'], [$auth, $patientOrAdmin]);
-    $router->patch('/api/appointments/{id}/cancel', [$appointmentController, 'cancel'], [$auth, $patientOrAdmin]);
-    $router->patch('/api/appointments/{id}/status', [$appointmentController, 'updateStatus'], [$auth, $adminOnly]);
+    $router->patch('/api/appointments/{id}/cancel', [$appointmentController, 'cancel'], [$auth]);
+    $router->patch('/api/appointments/{id}/status', [$appointmentController, 'updateStatus'], [$auth, $doctorOrAdmin]);
 
     // ------------------------------------------------------------------------
     // Admin Management
