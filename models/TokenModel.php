@@ -64,4 +64,16 @@ final class TokenModel
         );
         return $stmt->execute([':user_id' => $userId]);
     }
+
+    public function revokeOthersForUser(int $userId, int $keepTokenId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE personal_access_tokens
+             SET revoked_at = NOW()
+             WHERE user_id = :user_id
+               AND id <> :keep_id
+               AND revoked_at IS NULL'
+        );
+        return $stmt->execute([':user_id' => $userId, ':keep_id' => $keepTokenId]);
+    }
 }

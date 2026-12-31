@@ -230,6 +230,98 @@ final class AuthService
         $this->tokens->revokeById($tokenId);
     }
 
+    public function updateProfile(int $userId, array $data): array
+    {
+        $existing = $this->users->findById($userId);
+        if ($existing === null) {
+            throw new ApiException('حساب کاربری یافت نشد.', 404);
+        }
+
+        $validator = new Validator();
+        $validator->passes($data, [
+            'name' => 'sometimes|string|min:2|max:150',
+            'mobile' => 'sometimes|mobile',
+            'email' => 'sometimes|nullable|email|max:150',
+        ]);
+
+        $fields = [];
+        if (array_key_exists('name', $data)) {
+            $fields['name'] = trim((string) $data['name']);
+        }
+        if (array_key_exists('mobile', $data)) {
+            $mobile = Validator::normalizeMobile((string) $data['mobile']);
+            if ($this->users->mobileExists($mobile, $userId)) {
+                throw new ApiException('این شماره موبایل قبلاً ثبت شده است.', 409, [
+                    'mobile' => 'این شماره موبایل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            $fields['mobile'] = $mobile;
+        }
+        if (array_key_exists('email', $data)) {
+            $email = $data['email'] !== null && trim((string) $data['email']) !== ''
+                ? strtolower(trim((string) $data['email']))
+                : null;
+            if ($email !== null && $this->users->emailExists($email, $userId)) {
+                throw new ApiException('این ایمیل قبلاً ثبت شده است.', 409, [
+                    'email' => 'این ایمیل قبلاً در سامانه ثبت شده است.',
+                ]);
+            }
+            $fields['email'] = $email;
+        }
+
+        if ($fields !== []) {
+            $this->users->update($userId, $fields);
+        }
+
+        return $this->buildUserProfile($userId) ?? [];
+    }
+
+    public function changePassword(int $userId, ?int $currentTokenId, array $data): void
+    {
+        $userRow = $this->users->findByIdWithPassword($userId);
+        if ($userRow === null) {
+            throw new ApiException('حساب کاربری یافت نشد.', 404);
+        }
+
+        $validator = new Validator();
+        $validator->passes($data, [
+            'current_password' => 'required|string',
+            'new_password' => 'required|string|min:6|max:100',
+            'new_password_confirmation' => 'required|string',
+        ]);
+
+        $currentPassword = (string) $data['current_password'];
+        $newPassword = (string) $data['new_password'];
+        $confirmation = (string) $data['new_password_confirmation'];
+
+        if (!password_verify($currentPassword, (string) $userRow['password_hash'])) {
+            throw new ApiException('رمز عبور فعلی اشتباه است.', 422, [
+                'current_password' => 'رمز عبور فعلی واردشده صحیح نیست.',
+            ]);
+        }
+
+        if ($newPassword !== $confirmation) {
+            throw new ApiException('رمز عبور جدید و تکرار آن یکسان نیستند.', 422, [
+                'new_password_confirmation' => 'تکرار رمز عبور باید با رمز عبور جدید مطابقت داشته باشد.',
+            ]);
+        }
+
+        if ($newPassword === $currentPassword) {
+            throw new ApiException('رمز عبور جدید نباید با رمز عبور فعلی یکسان باشد.', 422, [
+                'new_password' => 'لطفاً یک رمز عبور جدید متفاوت انتخاب کنید.',
+            ]);
+        }
+
+        $this->users->update($userId, [
+            'password_hash' => password_hash($newPassword, PASSWORD_DEFAULT),
+        ]);
+
+        // Revoke other active sessions while keeping the current session signed in.
+        if ($currentTokenId !== null) {
+            $this->tokens->revokeOthersForUser($userId, $currentTokenId);
+        }
+    }
+
     /**
      * @return array{user: array<string, mixed>, token_id: int}|null
      */

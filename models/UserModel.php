@@ -21,6 +21,19 @@ final class UserModel
         return $row !== false ? $row : null;
     }
 
+    public function findByIdWithPassword(int $id): ?array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, name, mobile, email, password_hash, role, is_active, created_at, updated_at
+             FROM users
+             WHERE id = :id
+             LIMIT 1'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+        return $row !== false ? $row : null;
+    }
+
     public function findByMobileWithPassword(string $mobile): ?array
     {
         $stmt = $this->pdo->prepare(

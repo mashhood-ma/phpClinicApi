@@ -42,4 +42,26 @@ final class AuthController
     {
         Response::success($request->user(), 'Authenticated user retrieved.');
     }
+
+    public function updateMe(Request $request): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
+        }
+
+        $updated = $this->authService->updateProfile((int) $user['id'], $request->all());
+        Response::success($updated, 'Profile updated successfully.');
+    }
+
+    public function changePassword(Request $request): void
+    {
+        $user = $request->user();
+        if ($user === null) {
+            throw new ApiException('برای دسترسی به این بخش باید وارد حساب کاربری خود شوید.', 401);
+        }
+
+        $this->authService->changePassword((int) $user['id'], $request->tokenId(), $request->all());
+        Response::success(null, 'Password changed successfully.');
+    }
 }

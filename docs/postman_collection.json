@@ -120,6 +120,30 @@
           }
         },
         {
+          "name": "Update My Account (Name / Mobile / Email)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"نام جدید\",\n  \"mobile\": \"09123456789\",\n  \"email\": \"user@example.com\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/me"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"OldPass@123\",\n  \"new_password\": \"NewPass@123\",\n  \"new_password_confirmation\": \"NewPass@123\"\n}"
+            },
+            "url": "{{base_url}}/api/auth/password"
+          }
+        },
+        {
           "name": "Logout",
           "request": {
             "method": "POST",

@@ -34,6 +34,8 @@ return static function (Router $router, PDO $pdo): void {
     $router->post('/api/auth/login', [$authController, 'login']);
     $router->post('/api/auth/logout', [$authController, 'logout'], [$auth]);
     $router->get('/api/auth/me', [$authController, 'me'], [$auth]);
+    $router->put('/api/auth/me', [$authController, 'updateMe'], [$auth]);
+    $router->put('/api/auth/password', [$authController, 'changePassword'], [$auth]);
 
     // ------------------------------------------------------------------------
     // Clinics
